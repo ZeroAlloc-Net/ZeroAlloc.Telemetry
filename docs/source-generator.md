@@ -113,7 +113,9 @@ Output:
 ```csharp
 public ValueTask<OrderId> CreateOrderAsync(CreateOrderCommand cmd, CancellationToken ct)
 {
-    if (!_activitySource.HasListeners() && !_orders_created.Enabled)
+    var _activity = _activitySource.StartActivity("order.create");
+
+    if (_activity is null && !_orders_created.Enabled)
     {
         try
         {
@@ -124,15 +126,32 @@ public ValueTask<OrderId> CreateOrderAsync(CreateOrderCommand cmd, CancellationT
             return _fault_CreateOrderAsync_0(_ex);
         }
     }
-    return _core_CreateOrderAsync_0(cmd, ct);
-}
 
-private async ValueTask<OrderId> _core_CreateOrderAsync_0(CreateOrderCommand cmd, CancellationToken ct)
-{
-    using var _activity = _activitySource.StartActivity("order.create");
+    ValueTask<OrderId> _pending;
     try
     {
-        var _result = await _inner.CreateOrderAsync(cmd, ct).ConfigureAwait(false);
+        _pending = _inner.CreateOrderAsync(cmd, ct);
+    }
+    catch (Exception _ex)
+    {
+        _pending = _fault_CreateOrderAsync_0(_ex);
+    }
+
+    if (_activity is not null)
+        Activity.Current = _activity.Parent;
+
+    if (_pending.IsCompletedSuccessfully)
+        return _done_CreateOrderAsync_0(_pending, _activity, cmd, ct);
+
+    return _core_CreateOrderAsync_0(_pending, _activity, cmd, ct);
+}
+
+private async ValueTask<OrderId> _core_CreateOrderAsync_0(ValueTask<OrderId> _pending, Activity? _activity, CreateOrderCommand cmd, CancellationToken ct)
+{
+    using var _span = _activity;
+    try
+    {
+        var _result = await _pending.ConfigureAwait(false);
         _orders_created.Add(1);
         return _result;
     }
@@ -152,7 +171,7 @@ private async ValueTask<OrderId> _core_CreateOrderAsync_0(CreateOrderCommand cmd
 
 Every generated `await` is `ConfigureAwait(false)`, so a proxy used from a library does not resume on its caller's synchronization context. A task-like type without a `ConfigureAwait(bool)` method is awaited as it is.
 
-An awaitable method's public proxy method is never `async`. When the source has no listener and none of the method's instruments is enabled, it returns the inner call's task as is, so a call adds no allocation even when the inner method completes asynchronously. Otherwise it calls a private `async` core that does the instrumented work. If the inner method throws before returning its task, `_fault_CreateOrderAsync_0`, a private `async` method that rethrows, hands the exception back inside a faulted task, or a canceled one for an `OperationCanceledException`. A caller therefore sees the same failure, on the await, whether or not anything is listening, and only the exception path allocates. The examples below show only the core.
+An awaitable method's public proxy method is never `async`. It starts the span first. When the span is null, because no listener sampled it, and none of the method's instruments is enabled, it returns the inner call's task as is, so a call adds no allocation of its own even when the inner method completes asynchronously. Otherwise it calls the inner method itself and hands the awaitable it got to a private method that records it: `_done_`, a plain method, when the awaitable has already completed successfully, so the call needs no state machine and no new task, and `_core_`, a private `async` method, when it is still pending. Custom task-like types always go to `_core_`. The span is made current for the inner call, and the caller's current span is put back before the proxy returns. If the inner method throws before returning its task, `_fault_CreateOrderAsync_0`, a private `async` method that rethrows, hands the exception back inside a faulted task, or a canceled one for an `OperationCanceledException`; the core then awaits that task, so the failure is recorded as it is for any other. A caller therefore sees the same failure, on the await, whether or not anything is listening, and only the exception path allocates. The examples below show only the core, where `_pending` is the awaitable the public method got from the inner call, `_activity` the span it started and `_sw` the start timestamp, which is 0 while the histogram is disabled. `_done_` records the same and returns without awaiting.
 
 ### [Trace] + [Histogram]
 
@@ -165,13 +184,12 @@ ValueTask<Order> GetOrderAsync(OrderId id, CancellationToken ct);
 
 Output:
 ```csharp
-private async ValueTask<Order> _core_GetOrderAsync_1(OrderId id, CancellationToken ct)
+private async ValueTask<Order> _core_GetOrderAsync_1(ValueTask<Order> _pending, Activity? _activity, long _sw, OrderId id, CancellationToken ct)
 {
-    using var _activity = _activitySource.StartActivity("order.get");
-    var _sw = Stopwatch.GetTimestamp();
+    using var _span = _activity;
     try
     {
-        var _result = await _inner.GetOrderAsync(id, ct).ConfigureAwait(false);
+        var _result = await _pending.ConfigureAwait(false);
         _order_get_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
         return _result;
     }
@@ -234,11 +252,11 @@ Output:
 private static readonly Counter<long> _llm_tokens_input = _meter.CreateCounter<long>("llm.tokens.input", unit: "{token}");
 private static readonly Histogram<double> _llm_cost = _meter.CreateHistogram<double>("llm.cost", unit: "USD");
 
-private async Task<Result<TokenUsage, LlmError>> _core_CompleteAsync_0(string prompt, CancellationToken ct)
+private async Task<Result<TokenUsage, LlmError>> _core_CompleteAsync_0(Task<Result<TokenUsage, LlmError>> _pending, string prompt, CancellationToken ct)
 {
     try
     {
-        var _result = await _inner.CompleteAsync(prompt, ct).ConfigureAwait(false);
+        var _result = await _pending.ConfigureAwait(false);
         var _tagged = _result;
         if (_tagged?.IsSuccess == true && _tagged?.Value?.Input is { } _read0)
             _llm_tokens_input.Add(_read0);
@@ -266,7 +284,7 @@ Task<Result<TokenUsage, LlmError>> CompleteAsync(string prompt, CancellationToke
 
 Output, inside the same `try`:
 ```csharp
-var _result = await _inner.CompleteAsync(prompt, ct).ConfigureAwait(false);
+var _result = await _pending.ConfigureAwait(false);
 var _tagged = _result;
 if (_llm_tokens_input.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Input is { } _read0)
 {

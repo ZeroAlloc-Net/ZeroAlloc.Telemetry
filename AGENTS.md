@@ -108,11 +108,21 @@ solution and fails when a packed DLL references Roslyn above 5.0.0.
 - **Exception to the org rule on benchmark frameworks:** the benchmark project targets only `net10.0`,
   not both LTS frameworks. Its numbers are same-run ratios on that one runtime.
 - **What the 0 B claim covers.** With no listener on the `ActivitySource` and no enabled instrument, a
-  `Task`, `ValueTask` or `ValueTask<T>` method returns the inner task as is and the tests assert 0 B,
-  tagged metrics included (`NoListenerAllocationTests`, `MetricTagAllocationTests`,
-  `PerElementMetricsTests`, `GenAiMetricsTests`). With an `ActivityListener` attached, a span allocates
-  its `Activity` and tags, and no test promises otherwise. The one listener case asserted at 0 B is the
-  per-element histogram with a metrics listener (`GenAiMetricsTests`).
+  `Task`, `Task<T>`, `ValueTask` or `ValueTask<T>` method returns the inner task as is and the tests
+  assert 0 B, tagged metrics included (`NoListenerAllocationTests`, `MetricTagAllocationTests`,
+  `PerElementMetricsTests`, `GenAiMetricsTests`). With a tracer subscribed whose sampler drops every
+  span, the proxy starts the span first and returns the inner task as is when it is null and no
+  instrument is enabled; `SampledOutAllocationTests` asserts 48 B for every shape, which is what the
+  BCL's `ActivitySource.StartActivity` allocates when it consults a sampler, so that case is not 0 B.
+  A span a sampler records allocates its `Activity` and tags, and no test promises otherwise. With a
+  meter listener and no tracer, a call whose inner task has already completed allocates 0 B and a
+  pending one pins the async core's state machine (`MeteredAllocationTests`). The one other listener
+  case asserted at 0 B is the per-element histogram with a metrics listener (`GenAiMetricsTests`).
+- **An awaitable proxy method starts its span in the public method.** That makes the span current for
+  the caller, which the async core used to avoid by running in its own execution context, so the public
+  method puts `Activity.Current` back before it returns (`SampledOutBehaviorTests`). The inner call is
+  made in the public method too, and a synchronous throw becomes a faulted awaitable that the core
+  awaits, so it is recorded and surfaces on the await as before (`ExceptionSemanticsTests`).
 - The generator targets `netstandard2.0` with `EnforceExtendedAnalyzerRules`: no APIs newer than that,
   and keep the incremental pipeline cacheable (`IncrementalCachingTests` guards it, models in
   `Models/` are value-equatable).

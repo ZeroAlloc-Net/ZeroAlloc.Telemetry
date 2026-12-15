@@ -8,7 +8,18 @@ sidebar_position: 7
 
 # Performance
 
-The value proposition of ZeroAlloc.Telemetry is instrumentation that is cheap enough to leave enabled in production even when nobody is listening. The common case for a trace-heavy service is that a sampler drops most spans — in that world, the per-call cost of *not* observing a span is what drives the aggregate overhead. This page covers the design decisions that keep the no-listeners path near-free, and the benchmark that validates the claim.
+The value proposition of ZeroAlloc.Telemetry is instrumentation that is cheap enough to leave enabled in production even when nobody is listening. The common case for a trace-heavy service is that a sampler drops most spans — in that world, the per-call cost of *not* observing a span is what drives the aggregate overhead. This page covers the design decisions that keep that path cheap, the benchmark that validates the claim, and exactly what the tests gate.
+
+**What is gated, in bytes per call.** Every figure is an exact `AllocationGate` budget on the generated proxy, with an inner call that returns a task that is still pending, unless noted:
+
+| Situation | Allocated per call | Gate |
+|---|---:|---|
+| No listener on the source, no instrument enabled | 0 B | `NoListenerAllocationTests`, `MetricTagAllocationTests`, `PerElementMetricsTests`, `GenAiMetricsTests` |
+| A tracer whose sampler returns `None` for every span, no instrument enabled | 48 B | `SampledOutAllocationTests` |
+| A meter listener, no tracer, inner task already completed | 0 B | `MeteredAllocationTests`, `MetricTagAllocationTests` |
+| A meter listener, no tracer, inner task pending | 112 B for `Task<T>`, 128 B for `ValueTask<T>` | `MeteredAllocationTests` |
+
+The 48 B of a sampled-out call are not the proxy's: they are what `ActivitySource.StartActivity` allocates in the BCL whenever a listener is subscribed, measured on .NET 10 and 11 with no proxy involved, even when the sampler answers `None`. Nothing in the proxy can avoid them, because only the sampler can say a span is dropped. A span a sampler records allocates its `Activity` and tags, and no gate promises otherwise.
 
 ## Why most instrumentation libraries allocate
 
@@ -62,12 +73,14 @@ finally
 }
 ```
 
-For a method returning `Task`, `ValueTask` or another awaitable, the proxy goes one step further. Its public method is not `async`: when the source has no listener and none of the method's instruments is enabled, it returns the inner task as is, so no state machine is allocated even when the inner call completes asynchronously. Only when something would record the call does it go through an `async` core. An exception the inner method throws before returning its task still reaches the caller inside the returned task, so failures look the same with telemetry on or off; only that exception path allocates:
+For a method returning `Task`, `ValueTask` or another awaitable, the proxy goes one step further. Its public method is not `async`. It starts the span first, because only the sampler can say a span is dropped, and when the span is null and none of the method's instruments is enabled it returns the inner task as is, so no state machine is allocated even when the inner call completes asynchronously. That holds with no listener at all and with a tracer whose sampler drops every span. When something would record the call, the public method calls the inner method itself: an inner task that has already completed successfully is recorded and returned as it is, with no state machine and no new task; a pending one goes to an `async` core. An exception the inner method throws before returning its task still reaches the caller inside the returned task, so failures look the same with telemetry on or off; only that exception path allocates:
 
 ```csharp
 public ValueTask<OrderId> CreateOrderAsync(CreateOrderCommand cmd, CancellationToken ct)
 {
-    if (!_activitySource.HasListeners() && !_orders_created.Enabled)
+    var _activity = _activitySource.StartActivity("order.create");
+
+    if (_activity is null && !_orders_created.Enabled)
     {
         try
         {
@@ -78,7 +91,8 @@ public ValueTask<OrderId> CreateOrderAsync(CreateOrderCommand cmd, CancellationT
             return _fault_CreateOrderAsync_0(_ex);
         }
     }
-    return _core_CreateOrderAsync_0(cmd, ct);
+
+    // ... calls the inner method, then hands the awaitable to _done_ or _core_
 }
 ```
 
@@ -91,9 +105,9 @@ Tags, when present, go into a `TagList` struct on the stack, never a `params` ar
 ## Head-to-head vs hand-written ActivitySource
 
 <!-- BENCH:START -->
-_Last refreshed: 2026-10-21_
+_Last refreshed: 2026-10-21. The rows below were measured against the naive wrapper only; see "Benchmarks to re-run" below._
 
-The realistic alternative to ZA.Telemetry's generator is hand-written `ActivitySource` + `Meter` wrapping — wrapping every instrumented method with `using var activity = source.StartActivity(...); counter.Add(1); histogram.Record(...)`. This benchmark compares the two in the no-listeners profile (the common production case after sampling).
+The realistic alternative to ZA.Telemetry's generator is hand-written `ActivitySource` + `Meter` wrapping. There are two ways to write it. The naive one wraps every instrumented method in an `async` method with `using var activity = source.StartActivity(...); counter.Add(1); histogram.Record(...)`. The careful one returns the inner call as is when nothing listens, which is what the proxy does. `HandWrittenComparisonBenchmark` has both, with the careful one as its baseline, and `SampledOutBenchmark` repeats the comparison with a tracer subscribed whose sampler drops every span. The table below is the earlier run, which had only the naive wrapper.
 
 .NET 10.0.13, BenchmarkDotNet v0.15.8, Windows 11 on an otherwise idle i9-12900HK; out of process, three launches, pinned to two performance cores. The benchmark methods return the service's `ValueTask<int>` directly, so the rows show only what each wrapper adds.
 
@@ -101,12 +115,21 @@ The realistic alternative to ZA.Telemetry's generator is hand-written `ActivityS
 
 | Method | Time vs ZA proxy | Launch range | Allocated |
 |---|---:|---:|---:|
-| Hand-written `ActivitySource` + `Counter` + `Histogram` | **7.51×** | 7.47–7.59 | 0 B |
+| Hand-written `ActivitySource` + `Counter` + `Histogram`, always `async` (naive) | 7.51× | 7.47–7.59 | 0 B |
 | **ZA.Telemetry generated proxy** | **1.00** | | **0 B** |
 
-Neither wrapper allocates in the no-listeners path. Against the uninstrumented direct call, which takes well under a nanosecond, the proxy takes 8.1 times as long and the hand-written wrapper 61 times. The difference is the short-circuit described above: with no listener on the source and no instrument enabled, the proxy returns the inner `ValueTask` as is, while the hand-written version still runs its `async` state machine, takes two `Stopwatch` timestamps, and calls `Counter.Add` and `Histogram.Record` on instruments nobody is listening to. Hand-written code can do the same, but every method has to remember to.
+Neither wrapper allocates in the no-listeners path. Against the uninstrumented direct call, which takes well under a nanosecond, the proxy took 8.1 times as long and the naive wrapper 61 times. That gap is the cost of the naive wrapper not returning early: it runs its `async` state machine, takes two `Stopwatch` timestamps, and calls `Counter.Add` and `Histogram.Record` on instruments nobody is listening to. A wrapper with the same early return closes it, so the naive ratio says what forgetting the early return costs, not what the proxy saves over careful hand-written code.
 
-**The takeaway**: ZA.Telemetry's value isn't faster instrumentation than hand-writing it — it's eliminating the boilerplate so every instrumented method gets the same try/finally + counter + histogram pattern, with zero risk of forgetting to dispose an Activity or skipping a metric.
+**The takeaway**: ZA.Telemetry's value isn't faster instrumentation than careful hand-writing — it's eliminating the boilerplate so every instrumented method gets the same early return + try/finally + counter + histogram pattern, with zero risk of forgetting to dispose an Activity, skip a metric or skip the early return.
+
+### Benchmarks to re-run
+
+The classes and rows changed after the table above was measured, so its ratios are not refreshed. Run on a quiet machine, three launches:
+
+```bash
+dotnet run -c Release --project benchmarks/ZeroAlloc.Telemetry.Benchmarks -- --filter '*HandWrittenComparisonBenchmark*' --launchCount 3
+dotnet run -c Release --project benchmarks/ZeroAlloc.Telemetry.Benchmarks -- --filter '*SampledOutBenchmark*' --launchCount 3
+```
 <!-- BENCH:END -->
 
 ## Self-benchmark
@@ -116,7 +139,7 @@ The [benchmarks/ZeroAlloc.Telemetry.Benchmarks](https://github.com/ZeroAlloc-Net
 - **Baseline**: direct call on the underlying `IOrderService` implementation
 - **Proxy (no listeners)**: the generator-emitted `OrderServiceInstrumented` with no `ActivityListener` subscribed — the production-common path when tracing is sampled away
 
-The claim to verify: the proxy path allocates `0 B/op` when no listener is attached, matching the baseline byte-for-byte. The latency delta measures the `HasListeners` and `Enabled` checks the proxy makes before handing the call to the inner service.
+The claim to verify: the proxy path allocates `0 B/op` when no listener is attached, matching the baseline byte-for-byte. (`SampledOutBenchmark` shows the sampled-out case, where the proxy allocates the 48 B of `StartActivity`.) The latency delta measures the `StartActivity` call and the `Enabled` checks the proxy makes before handing the call to the inner service.
 
 Measured in the same run as the comparison above:
 
@@ -140,8 +163,8 @@ Results are written to `benchmarks/ZeroAlloc.Telemetry.Benchmarks/BenchmarkDotNe
 
 ## When listeners ARE subscribed
 
-Once a sampler selects a span and an `ActivityListener.Sample` returns `AllData`, the Activity object is allocated by the BCL. That allocation is intrinsic to Activity itself — ZeroAlloc.Telemetry doesn't claim to eliminate it. The promise is that the **unsampled** path — which dominates the aggregate workload in production — stays allocation-free.
+Once a sampler selects a span and an `ActivityListener.Sample` returns `AllData`, the Activity object is allocated by the BCL. That allocation is intrinsic to Activity itself — ZeroAlloc.Telemetry doesn't claim to eliminate it. The **unsampled** path, which dominates the aggregate workload in production, allocates only what the BCL's `StartActivity` allocates when it asks the sampler (48 B per call): the proxy adds nothing to it. With no listener on the source at all, the call allocates 0 B.
 
 ## Aggregate impact
 
-For a service handling 10,000 req/s with instrumentation on every request, a reflection-based wrapper at ~1 KB/call allocates roughly 10 MB/s. At default GC settings this forces a Gen0 collection every ~250 ms. ZeroAlloc.Telemetry's proxy path takes this to 0 B/s on the unsampled path — collections are driven by the actual application workload, not the tracing overhead.
+For a service handling 10,000 req/s with instrumentation on every request, a reflection-based wrapper at ~1 KB/call allocates roughly 10 MB/s. At default GC settings this forces a Gen0 collection every ~250 ms. ZeroAlloc.Telemetry's proxy path takes this to 0 B/s with no listener, and to the 48 B per call of `StartActivity` (about 0.5 MB/s at that rate) with a tracer that samples every span out — collections are driven by the actual application workload, not the tracing overhead.

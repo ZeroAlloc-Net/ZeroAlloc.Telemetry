@@ -309,8 +309,9 @@ using var _activity = _activitySource.HasListeners()
 
 The tags are collected by a generated method, and only when the source has a
 listener. `StartActivity` takes them as an enumerable, so they are boxed into one
-`TagList` per call while something listens, sampled or not. With no listener
-nothing is allocated. A null value adds no tag.
+`TagList` per call while something listens, sampled or not: a tracer whose sampler
+drops every span still pays for them, which is the price of letting the sampler see
+them. With no listener nothing is allocated. A null value adds no tag.
 
 ---
 
