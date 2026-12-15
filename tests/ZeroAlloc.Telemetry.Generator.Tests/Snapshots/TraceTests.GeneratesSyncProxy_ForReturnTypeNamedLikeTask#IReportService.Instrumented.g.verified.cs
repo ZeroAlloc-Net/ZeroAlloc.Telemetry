@@ -18,6 +18,11 @@ internal sealed class ReportServiceInstrumented : IReportService
 
     public global::TaskReport Build()
     {
+        if (!_reports_built.Enabled)
+        {
+            return _inner.Build();
+        }
+
         try
         {
             var _result = _inner.Build();

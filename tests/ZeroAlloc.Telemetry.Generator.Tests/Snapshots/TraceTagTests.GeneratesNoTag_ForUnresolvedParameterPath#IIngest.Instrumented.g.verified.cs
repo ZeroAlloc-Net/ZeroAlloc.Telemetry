@@ -17,7 +17,19 @@ internal sealed class IngestInstrumented : IIngest
 
     public global::System.Threading.Tasks.Task StoreAsync(string source, global::System.Collections.Generic.IReadOnlyList<string> chunks, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        Activity? _activity = null;
+        try
+        {
+            _activity = _activitySource.StartActivity("ingest.store");
+            _activity?.SetTag("ingest.source", source);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.Dispose();
+            return _fault_StoreAsync_0(_ex);
+        }
+
+        if (_activity is null)
         {
             try
             {
@@ -28,16 +40,32 @@ internal sealed class IngestInstrumented : IIngest
                 return _fault_StoreAsync_0(_ex);
             }
         }
-        return _core_StoreAsync_0(source, chunks, ct);
-    }
 
-    private async global::System.Threading.Tasks.Task _core_StoreAsync_0(string source, global::System.Collections.Generic.IReadOnlyList<string> chunks, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("ingest.store");
-        _activity?.SetTag("ingest.source", source);
+        global::System.Threading.Tasks.Task _pending;
         try
         {
-            await _inner.StoreAsync(source, chunks, ct).ConfigureAwait(false);
+            _pending = _inner.StoreAsync(source, chunks, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_StoreAsync_0(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_StoreAsync_0(_pending, _activity, source, chunks, ct);
+
+        return _core_StoreAsync_0(_pending, _activity, source, chunks, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task _core_StoreAsync_0(global::System.Threading.Tasks.Task _pending, Activity? _activity, string source, global::System.Collections.Generic.IReadOnlyList<string> chunks, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            await _pending.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -49,6 +77,27 @@ internal sealed class IngestInstrumented : IIngest
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task _done_StoreAsync_0(global::System.Threading.Tasks.Task _pending, Activity? _activity, string source, global::System.Collections.Generic.IReadOnlyList<string> chunks, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            _pending.GetAwaiter().GetResult();
+            return _pending;
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_StoreAsync_0(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_StoreAsync_0(_ex);
         }
     }
 

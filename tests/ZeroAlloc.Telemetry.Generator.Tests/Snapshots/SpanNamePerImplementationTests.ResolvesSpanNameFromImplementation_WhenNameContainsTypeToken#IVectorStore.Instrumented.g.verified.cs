@@ -25,7 +25,9 @@ internal sealed class VectorStoreInstrumented : IVectorStore
 
     public global::System.Threading.Tasks.Task<global::System.Collections.Generic.IReadOnlyList<string>> SearchAsync(string collection, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        var _activity = _activitySource.StartActivity(_spanName_SearchAsync_0);
+
+        if (_activity is null)
         {
             try
             {
@@ -36,15 +38,32 @@ internal sealed class VectorStoreInstrumented : IVectorStore
                 return _fault_SearchAsync_0(_ex);
             }
         }
-        return _core_SearchAsync_0(collection, ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<global::System.Collections.Generic.IReadOnlyList<string>> _core_SearchAsync_0(string collection, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity(_spanName_SearchAsync_0);
+        global::System.Threading.Tasks.Task<global::System.Collections.Generic.IReadOnlyList<string>> _pending;
         try
         {
-            var _result = await _inner.SearchAsync(collection, ct).ConfigureAwait(false);
+            _pending = _inner.SearchAsync(collection, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_SearchAsync_0(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_SearchAsync_0(_pending, _activity, collection, ct);
+
+        return _core_SearchAsync_0(_pending, _activity, collection, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<global::System.Collections.Generic.IReadOnlyList<string>> _core_SearchAsync_0(global::System.Threading.Tasks.Task<global::System.Collections.Generic.IReadOnlyList<string>> _pending, Activity? _activity, string collection, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -57,6 +76,27 @@ internal sealed class VectorStoreInstrumented : IVectorStore
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<global::System.Collections.Generic.IReadOnlyList<string>> _done_SearchAsync_0(global::System.Threading.Tasks.Task<global::System.Collections.Generic.IReadOnlyList<string>> _pending, Activity? _activity, string collection, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = _pending.GetAwaiter().GetResult();
+            return _pending;
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_SearchAsync_0(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_SearchAsync_0(_ex);
         }
     }
 

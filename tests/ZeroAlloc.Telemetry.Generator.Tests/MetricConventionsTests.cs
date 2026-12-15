@@ -37,9 +37,41 @@ public class MetricConventionsTests
         run.GeneratorDiagnostics.Should().BeEmpty();
         run.Errors.Should().BeEmpty();
         var proxy = Proxy(run, "IOps");
-        // Once on success, once on the throw path, where error.type tags the point (#184).
-        CountOccurrences(proxy, "Stopwatch.GetElapsedTime(_sw)." + member + ")").Should().Be(1);
-        CountOccurrences(proxy, "Stopwatch.GetElapsedTime(_sw)." + member + ", in _metricTags0)").Should().Be(1);
+        // Once on success, once on the throw path, where error.type tags the point (#184), in the
+        // async core and again in its sync twin for an inner call that already completed.
+        CountOccurrences(proxy, "Stopwatch.GetElapsedTime(_sw)." + member + ")").Should().Be(2);
+        CountOccurrences(proxy, "Stopwatch.GetElapsedTime(_sw)." + member + ", in _metricTags0)").Should().Be(2);
+    }
+
+    /// <summary>
+    /// A synchronous histogram method reads the clock only while the instrument is enabled, and
+    /// records only a call it timed. With nothing enabled it forwards the call before the try block.
+    /// </summary>
+    [Fact]
+    public void SyncHistogram_ReadsTheClockOnlyWhileEnabled_AndForwardsWhenNothingIsEnabled()
+    {
+        var run = GeneratorCompilation.RunAll("""
+            using ZeroAlloc.Telemetry;
+            [Instrument("a")]
+            public interface IOps
+            {
+                [Count("op.calls")]
+                [Histogram("op.duration")]
+                int Run(int id);
+            }
+            """);
+
+        run.GeneratorDiagnostics.Should().BeEmpty();
+        run.Errors.Should().BeEmpty();
+        var proxy = Proxy(run, "IOps");
+        proxy.Should().Contain("if (!_op_calls.Enabled && !_op_duration.Enabled)");
+        proxy.Should().Contain("var _sw = _op_duration.Enabled ? Stopwatch.GetTimestamp() : 0;");
+        proxy.Should().Contain("if (_sw != 0)");
+        proxy.Should().NotContain("var _sw = Stopwatch.GetTimestamp();");
+        // The elapsed time is computed only inside the guard, on both paths.
+        CountOccurrences(proxy, "Stopwatch.GetElapsedTime(_sw)").Should().Be(2);
+        CountOccurrences(proxy, "if (_sw != 0)").Should().Be(1);
+        CountOccurrences(proxy, "if (_sw != 0 && _op_duration.Enabled)").Should().Be(1);
     }
 
     [Fact]
@@ -217,10 +249,18 @@ public class MetricConventionsTests
         proxy.Should().NotContain("_metricTags1.Add(\"gen_ai.token.modality\"");
         proxy.Should().NotContain("\"ignored\"");
 
+        // The async core and its sync twin, for an inner call that already completed, record alike.
+        var core = proxy[proxy.IndexOf("private async ", StringComparison.Ordinal)..proxy.IndexOf("_done_CompleteAsync_0(global", StringComparison.Ordinal)];
+        var twin = proxy[proxy.IndexOf("_done_CompleteAsync_0(global", StringComparison.Ordinal)..proxy.IndexOf("private static async ", StringComparison.Ordinal)];
+        AssertThrowPathRecordsTheDuration(core, "catch (OperationCanceledException) when (ct.IsCancellationRequested)");
+        AssertThrowPathRecordsTheDuration(twin, "catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)");
+    }
+
+    private static void AssertThrowPathRecordsTheDuration(string section, string cancellation)
+    {
         // The throw path: the unguarded duration carries the tags that do not read the result, and
-        // error.type from the exception (#184). The core's catch is the last; the public method's
-        // forwarding catch comes before it.
-        var catchBlock = proxy[proxy.LastIndexOf("catch (Exception _ex)", StringComparison.Ordinal)..];
+        // error.type from the exception (#184). It is the last catch of the method.
+        var catchBlock = section[section.LastIndexOf("catch (Exception _ex)", StringComparison.Ordinal)..];
         catchBlock.Should().Contain("_metricTags3.Add(\"gen_ai.operation.name\", \"chat\");");
         catchBlock.Should().Contain("_metricTags3.Add(\"gen_ai.request.model\"");
         catchBlock.Should().Contain("_metricTags3.Add(\"error.type\", _ex.GetType().FullName);");
@@ -228,8 +268,8 @@ public class MetricConventionsTests
         catchBlock.Should().Contain("_gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags3);");
 
         // The caller's cancellation, caught before it, records the same tags without error.type (#233).
-        var start = proxy.LastIndexOf("catch (OperationCanceledException) when (ct.IsCancellationRequested)", StringComparison.Ordinal);
-        var cancelBlock = proxy[start..proxy.LastIndexOf("catch (Exception _ex)", StringComparison.Ordinal)];
+        var start = section.LastIndexOf(cancellation, StringComparison.Ordinal);
+        var cancelBlock = section[start..section.LastIndexOf("catch (Exception _ex)", StringComparison.Ordinal)];
         cancelBlock.Should().Contain("_metricTags2.Add(\"gen_ai.operation.name\", \"chat\");");
         cancelBlock.Should().NotContain("error.type");
         cancelBlock.Should().Contain("_gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags2);");
@@ -353,7 +393,8 @@ public class MetricConventionsTests
         proxy.Should().Contain("_cost.Record((double)_eachValue2);");
         // The element tag is added for one measurement and taken off again.
         proxy.Should().Contain("_metricTags0.RemoveAt(_metricTags0.Count - 1);");
-        proxy.Split("RemoveAt").Length.Should().Be(2);
+        // The async core and its sync twin each remove the element's tags once.
+        proxy.Split("RemoveAt").Length.Should().Be(3);
     }
 
     [Theory]
@@ -580,7 +621,8 @@ public class MetricConventionsTests
         var proxy = Proxy(run, "IOps");
         proxy.Should().Contain("_meter.CreateHistogram<double>(\"d\", unit: \"ms\");");
         proxy.Should().NotContain("_recordEach");
-        CountOccurrences(proxy, "new TagList()").Should().Be(1);
+        // The throw path builds one, in the async core and again in its sync twin.
+        CountOccurrences(proxy, "new TagList()").Should().Be(2);
         proxy.Should().Contain("_metricTags0.Add(\"error.type\", _ex.GetType().FullName);");
     }
 

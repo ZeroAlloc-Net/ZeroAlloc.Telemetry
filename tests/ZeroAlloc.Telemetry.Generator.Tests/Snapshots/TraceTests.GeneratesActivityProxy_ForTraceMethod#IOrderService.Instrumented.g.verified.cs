@@ -17,7 +17,9 @@ internal sealed class OrderServiceInstrumented : IOrderService
 
     public global::System.Threading.Tasks.ValueTask CreateOrderAsync(string orderId, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        var _activity = _activitySource.StartActivity("order.create");
+
+        if (_activity is null)
         {
             try
             {
@@ -28,15 +30,32 @@ internal sealed class OrderServiceInstrumented : IOrderService
                 return _fault_CreateOrderAsync_0(_ex);
             }
         }
-        return _core_CreateOrderAsync_0(orderId, ct);
-    }
 
-    private async global::System.Threading.Tasks.ValueTask _core_CreateOrderAsync_0(string orderId, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("order.create");
+        global::System.Threading.Tasks.ValueTask _pending;
         try
         {
-            await _inner.CreateOrderAsync(orderId, ct).ConfigureAwait(false);
+            _pending = _inner.CreateOrderAsync(orderId, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_CreateOrderAsync_0(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_CreateOrderAsync_0(_pending, _activity, orderId, ct);
+
+        return _core_CreateOrderAsync_0(_pending, _activity, orderId, ct);
+    }
+
+    private async global::System.Threading.Tasks.ValueTask _core_CreateOrderAsync_0(global::System.Threading.Tasks.ValueTask _pending, Activity? _activity, string orderId, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            await _pending.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -48,6 +67,27 @@ internal sealed class OrderServiceInstrumented : IOrderService
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.ValueTask _done_CreateOrderAsync_0(global::System.Threading.Tasks.ValueTask _pending, Activity? _activity, string orderId, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            _pending.GetAwaiter().GetResult();
+            return default;
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_CreateOrderAsync_0(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_CreateOrderAsync_0(_ex);
         }
     }
 

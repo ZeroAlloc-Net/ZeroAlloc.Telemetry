@@ -17,7 +17,9 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
 
     public global::System.Threading.Tasks.Task<global::OrderRow?> GetByIdAsync(int id, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        var _activity = _activitySource.StartActivity("orders.get_by_id");
+
+        if (_activity is null)
         {
             try
             {
@@ -28,15 +30,32 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
                 return _fault_GetByIdAsync_0(_ex);
             }
         }
-        return _core_GetByIdAsync_0(id, ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<global::OrderRow?> _core_GetByIdAsync_0(int id, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("orders.get_by_id");
+        global::System.Threading.Tasks.Task<global::OrderRow?> _pending;
         try
         {
-            var _result = await _inner.GetByIdAsync(id, ct).ConfigureAwait(false);
+            _pending = _inner.GetByIdAsync(id, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_GetByIdAsync_0(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_GetByIdAsync_0(_pending, _activity, id, ct);
+
+        return _core_GetByIdAsync_0(_pending, _activity, id, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<global::OrderRow?> _core_GetByIdAsync_0(global::System.Threading.Tasks.Task<global::OrderRow?> _pending, Activity? _activity, int id, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -49,6 +68,27 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<global::OrderRow?> _done_GetByIdAsync_0(global::System.Threading.Tasks.Task<global::OrderRow?> _pending, Activity? _activity, int id, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = _pending.GetAwaiter().GetResult();
+            return _pending;
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_GetByIdAsync_0(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_GetByIdAsync_0(_ex);
         }
     }
 
@@ -61,7 +101,9 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
 
     public global::System.Threading.Tasks.Task<global::OrderRow> FindAsync(string? filter, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        var _activity = _activitySource.StartActivity("orders.find");
+
+        if (_activity is null)
         {
             try
             {
@@ -72,15 +114,32 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
                 return _fault_FindAsync_1(_ex);
             }
         }
-        return _core_FindAsync_1(filter, ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<global::OrderRow> _core_FindAsync_1(string? filter, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("orders.find");
+        global::System.Threading.Tasks.Task<global::OrderRow> _pending;
         try
         {
-            var _result = await _inner.FindAsync(filter, ct).ConfigureAwait(false);
+            _pending = _inner.FindAsync(filter, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_FindAsync_1(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_FindAsync_1(_pending, _activity, filter, ct);
+
+        return _core_FindAsync_1(_pending, _activity, filter, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<global::OrderRow> _core_FindAsync_1(global::System.Threading.Tasks.Task<global::OrderRow> _pending, Activity? _activity, string? filter, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -93,6 +152,27 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<global::OrderRow> _done_FindAsync_1(global::System.Threading.Tasks.Task<global::OrderRow> _pending, Activity? _activity, string? filter, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = _pending.GetAwaiter().GetResult();
+            return _pending;
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_FindAsync_1(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_FindAsync_1(_ex);
         }
     }
 
@@ -105,7 +185,9 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
 
     public global::System.Threading.Tasks.Task<global::OrderRow?> SearchAsync(string? term, string tenant, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        var _activity = _activitySource.StartActivity("orders.search");
+
+        if (_activity is null)
         {
             try
             {
@@ -116,15 +198,32 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
                 return _fault_SearchAsync_2(_ex);
             }
         }
-        return _core_SearchAsync_2(term, tenant, ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<global::OrderRow?> _core_SearchAsync_2(string? term, string tenant, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("orders.search");
+        global::System.Threading.Tasks.Task<global::OrderRow?> _pending;
         try
         {
-            var _result = await _inner.SearchAsync(term, tenant, ct).ConfigureAwait(false);
+            _pending = _inner.SearchAsync(term, tenant, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_SearchAsync_2(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_SearchAsync_2(_pending, _activity, term, tenant, ct);
+
+        return _core_SearchAsync_2(_pending, _activity, term, tenant, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<global::OrderRow?> _core_SearchAsync_2(global::System.Threading.Tasks.Task<global::OrderRow?> _pending, Activity? _activity, string? term, string tenant, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -137,6 +236,27 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<global::OrderRow?> _done_SearchAsync_2(global::System.Threading.Tasks.Task<global::OrderRow?> _pending, Activity? _activity, string? term, string tenant, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = _pending.GetAwaiter().GetResult();
+            return _pending;
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_SearchAsync_2(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_SearchAsync_2(_ex);
         }
     }
 

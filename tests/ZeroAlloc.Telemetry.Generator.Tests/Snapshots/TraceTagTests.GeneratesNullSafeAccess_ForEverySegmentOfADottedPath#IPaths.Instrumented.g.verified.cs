@@ -17,7 +17,9 @@ internal sealed class PathsInstrumented : IPaths
 
     public global::System.Threading.Tasks.Task<global::Outer> DeepAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        var _activity = _activitySource.StartActivity("paths.deep");
+
+        if (_activity is null)
         {
             try
             {
@@ -28,15 +30,32 @@ internal sealed class PathsInstrumented : IPaths
                 return _fault_DeepAsync_0(_ex);
             }
         }
-        return _core_DeepAsync_0(ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<global::Outer> _core_DeepAsync_0(global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("paths.deep");
+        global::System.Threading.Tasks.Task<global::Outer> _pending;
         try
         {
-            var _result = await _inner.DeepAsync(ct).ConfigureAwait(false);
+            _pending = _inner.DeepAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_DeepAsync_0(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_DeepAsync_0(_pending, _activity, ct);
+
+        return _core_DeepAsync_0(_pending, _activity, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<global::Outer> _core_DeepAsync_0(global::System.Threading.Tasks.Task<global::Outer> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             var _tagged = _result;
             _activity?.SetTag("deep.count", _tagged?.Inner?.Items?.Count);
             return _result;
@@ -54,6 +73,29 @@ internal sealed class PathsInstrumented : IPaths
         }
     }
 
+    private global::System.Threading.Tasks.Task<global::Outer> _done_DeepAsync_0(global::System.Threading.Tasks.Task<global::Outer> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = _pending.GetAwaiter().GetResult();
+            var _tagged = _result;
+            _activity?.SetTag("deep.count", _tagged?.Inner?.Items?.Count);
+            return _pending;
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_DeepAsync_0(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_DeepAsync_0(_ex);
+        }
+    }
+
     private static async global::System.Threading.Tasks.Task<global::Outer> _fault_DeepAsync_0(Exception _ex)
     {
         await global::System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(false);
@@ -63,7 +105,9 @@ internal sealed class PathsInstrumented : IPaths
 
     public global::System.Threading.Tasks.Task<global::Outer> ValueAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        var _activity = _activitySource.StartActivity("paths.value");
+
+        if (_activity is null)
         {
             try
             {
@@ -74,15 +118,32 @@ internal sealed class PathsInstrumented : IPaths
                 return _fault_ValueAsync_1(_ex);
             }
         }
-        return _core_ValueAsync_1(ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<global::Outer> _core_ValueAsync_1(global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("paths.value");
+        global::System.Threading.Tasks.Task<global::Outer> _pending;
         try
         {
-            var _result = await _inner.ValueAsync(ct).ConfigureAwait(false);
+            _pending = _inner.ValueAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_ValueAsync_1(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_ValueAsync_1(_pending, _activity, ct);
+
+        return _core_ValueAsync_1(_pending, _activity, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<global::Outer> _core_ValueAsync_1(global::System.Threading.Tasks.Task<global::Outer> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             var _tagged = _result;
             _activity?.SetTag("value.total", _tagged?.Total);
             _activity?.SetTag("value.width", _tagged?.Extent.Width);
@@ -98,6 +159,30 @@ internal sealed class PathsInstrumented : IPaths
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<global::Outer> _done_ValueAsync_1(global::System.Threading.Tasks.Task<global::Outer> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = _pending.GetAwaiter().GetResult();
+            var _tagged = _result;
+            _activity?.SetTag("value.total", _tagged?.Total);
+            _activity?.SetTag("value.width", _tagged?.Extent.Width);
+            return _pending;
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_ValueAsync_1(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_ValueAsync_1(_ex);
         }
     }
 

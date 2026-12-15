@@ -29,20 +29,48 @@ internal sealed class PlainServiceInstrumented : IPlainService
                 return _fault_RunAsync_0(_ex);
             }
         }
-        return _core_RunAsync_0(arg, ct);
+
+        global::System.Threading.Tasks.Task<string> _pending;
+        try
+        {
+            _pending = _inner.RunAsync(arg, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_RunAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_RunAsync_0(_pending, arg, ct);
+
+        return _core_RunAsync_0(_pending, arg, ct);
     }
 
-    private async global::System.Threading.Tasks.Task<string> _core_RunAsync_0(string arg, global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.Task<string> _core_RunAsync_0(global::System.Threading.Tasks.Task<string> _pending, string arg, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.RunAsync(arg, ct).ConfigureAwait(false);
+            var _result = await _pending.ConfigureAwait(false);
             _plain_calls.Add(1);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<string> _done_RunAsync_0(global::System.Threading.Tasks.Task<string> _pending, string arg, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            var _result = _pending.GetAwaiter().GetResult();
+            _plain_calls.Add(1);
+            return _pending;
+        }
+        catch (Exception _ex)
+        {
+            return _fault_RunAsync_0(_ex);
         }
     }
 

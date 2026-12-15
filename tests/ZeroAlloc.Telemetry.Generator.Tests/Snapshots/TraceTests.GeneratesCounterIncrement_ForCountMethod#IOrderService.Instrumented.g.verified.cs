@@ -29,19 +29,47 @@ internal sealed class OrderServiceInstrumented : IOrderService
                 return _fault_CreateOrderAsync_0(_ex);
             }
         }
-        return _core_CreateOrderAsync_0(orderId, ct);
+
+        global::System.Threading.Tasks.ValueTask _pending;
+        try
+        {
+            _pending = _inner.CreateOrderAsync(orderId, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_CreateOrderAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_CreateOrderAsync_0(_pending, orderId, ct);
+
+        return _core_CreateOrderAsync_0(_pending, orderId, ct);
     }
 
-    private async global::System.Threading.Tasks.ValueTask _core_CreateOrderAsync_0(string orderId, global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.ValueTask _core_CreateOrderAsync_0(global::System.Threading.Tasks.ValueTask _pending, string orderId, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            await _inner.CreateOrderAsync(orderId, ct).ConfigureAwait(false);
+            await _pending.ConfigureAwait(false);
             _orders_created.Add(1);
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.ValueTask _done_CreateOrderAsync_0(global::System.Threading.Tasks.ValueTask _pending, string orderId, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            _pending.GetAwaiter().GetResult();
+            _orders_created.Add(1);
+            return default;
+        }
+        catch (Exception _ex)
+        {
+            return _fault_CreateOrderAsync_0(_ex);
         }
     }
 

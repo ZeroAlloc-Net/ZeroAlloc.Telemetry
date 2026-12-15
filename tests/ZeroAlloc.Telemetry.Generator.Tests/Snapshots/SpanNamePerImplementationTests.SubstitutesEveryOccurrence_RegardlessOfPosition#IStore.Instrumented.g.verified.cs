@@ -27,7 +27,9 @@ internal sealed class StoreInstrumented : IStore
 
     public global::System.Threading.Tasks.Task SaveAsync()
     {
-        if (!_activitySource.HasListeners())
+        var _activity = _activitySource.StartActivity(_spanName_SaveAsync_0);
+
+        if (_activity is null)
         {
             try
             {
@@ -38,21 +40,54 @@ internal sealed class StoreInstrumented : IStore
                 return _fault_SaveAsync_0(_ex);
             }
         }
-        return _core_SaveAsync_0();
-    }
 
-    private async global::System.Threading.Tasks.Task _core_SaveAsync_0()
-    {
-        using var _activity = _activitySource.StartActivity(_spanName_SaveAsync_0);
+        global::System.Threading.Tasks.Task _pending;
         try
         {
-            await _inner.SaveAsync().ConfigureAwait(false);
+            _pending = _inner.SaveAsync();
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_SaveAsync_0(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_SaveAsync_0(_pending, _activity);
+
+        return _core_SaveAsync_0(_pending, _activity);
+    }
+
+    private async global::System.Threading.Tasks.Task _core_SaveAsync_0(global::System.Threading.Tasks.Task _pending, Activity? _activity)
+    {
+        using var _span = _activity;
+        try
+        {
+            await _pending.ConfigureAwait(false);
         }
         catch (Exception _ex)
         {
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task _done_SaveAsync_0(global::System.Threading.Tasks.Task _pending, Activity? _activity)
+    {
+        using var _span = _activity;
+        try
+        {
+            _pending.GetAwaiter().GetResult();
+            return _pending;
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_SaveAsync_0(_ex);
         }
     }
 
@@ -64,7 +99,9 @@ internal sealed class StoreInstrumented : IStore
 
     public global::System.Threading.Tasks.Task LoadAsync()
     {
-        if (!_activitySource.HasListeners())
+        var _activity = _activitySource.StartActivity(_spanName_LoadAsync_1);
+
+        if (_activity is null)
         {
             try
             {
@@ -75,21 +112,54 @@ internal sealed class StoreInstrumented : IStore
                 return _fault_LoadAsync_1(_ex);
             }
         }
-        return _core_LoadAsync_1();
-    }
 
-    private async global::System.Threading.Tasks.Task _core_LoadAsync_1()
-    {
-        using var _activity = _activitySource.StartActivity(_spanName_LoadAsync_1);
+        global::System.Threading.Tasks.Task _pending;
         try
         {
-            await _inner.LoadAsync().ConfigureAwait(false);
+            _pending = _inner.LoadAsync();
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_LoadAsync_1(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_LoadAsync_1(_pending, _activity);
+
+        return _core_LoadAsync_1(_pending, _activity);
+    }
+
+    private async global::System.Threading.Tasks.Task _core_LoadAsync_1(global::System.Threading.Tasks.Task _pending, Activity? _activity)
+    {
+        using var _span = _activity;
+        try
+        {
+            await _pending.ConfigureAwait(false);
         }
         catch (Exception _ex)
         {
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task _done_LoadAsync_1(global::System.Threading.Tasks.Task _pending, Activity? _activity)
+    {
+        using var _span = _activity;
+        try
+        {
+            _pending.GetAwaiter().GetResult();
+            return _pending;
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_LoadAsync_1(_ex);
         }
     }
 

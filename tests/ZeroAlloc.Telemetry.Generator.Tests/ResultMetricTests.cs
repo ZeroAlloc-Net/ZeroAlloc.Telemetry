@@ -63,8 +63,9 @@ public class ResultMetricTests
     {
         var generated = RunGeneratorSource(GuardedSource);
 
-        // One Record, in the try. The catch sets the span status and rethrows, nothing more.
-        Assert.Equal(1, CountOccurrences(generated, "_orders_accept_ms.Record("));
+        // One Record, in the try, in the async core and again in its sync twin for an inner call that
+        // already completed. The catch sets the span status and rethrows, nothing more.
+        Assert.Equal(2, CountOccurrences(generated, "_orders_accept_ms.Record("));
         GeneratorSnapshot.Verify(RunGenerator(GuardedSource));
     }
 

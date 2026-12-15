@@ -69,10 +69,12 @@ public class MetricTagTests
         Assert.Contains("if (_llm_tokens_input.Enabled && ", generated, StringComparison.Ordinal);
         Assert.Contains("if (_llm_cost.Enabled && ", generated, StringComparison.Ordinal);
         Assert.Contains("if (_llm_calls.Enabled)", generated, StringComparison.Ordinal);
-        Assert.Contains("if (_llm_duration.Enabled)", generated, StringComparison.Ordinal);
-        // Four on success, and the duration again on the throw path, tagged with error.type (#184).
-        Assert.Equal(5, CountOccurrences(generated, "if (_llm_"));
-        Assert.Equal(5, CountOccurrences(generated, "new TagList()"));
+        // The duration is timed: it records only a call whose stopwatch started, so it tests that first.
+        Assert.Contains("if (_sw != 0 && _llm_duration.Enabled)", generated, StringComparison.Ordinal);
+        // Four on success, and the duration again on the throw path, tagged with error.type (#184),
+        // in the async core and again in its sync twin for an inner call that already completed.
+        Assert.Equal(10, CountOccurrences(generated, "if (_llm_") + CountOccurrences(generated, "if (_sw != 0 && _llm_"));
+        Assert.Equal(10, CountOccurrences(generated, "new TagList()"));
     }
 
     /// <summary>
@@ -84,11 +86,11 @@ public class MetricTagTests
     {
         var generated = RunGeneratorSource(ResultSource.Replace("[MetricTagFromResult", "//", StringComparison.Ordinal));
 
-        Assert.Equal(1, CountOccurrences(generated, "new TagList()"));
+        Assert.Equal(2, CountOccurrences(generated, "new TagList()"));
         Assert.Contains("_metricTags0.Add(\"error.type\", _ex.GetType().FullName);", generated, StringComparison.Ordinal);
         // The only other Enabled reads are the no-listener fast path's, which guards no tag list.
-        Assert.Equal(1, CountOccurrences(generated, "if (_llm_"));
-        Assert.Contains("if (_llm_duration.Enabled)", generated, StringComparison.Ordinal);
+        Assert.Equal(2, CountOccurrences(generated, "if (_sw != 0 && _llm_"));
+        Assert.Contains("if (_sw != 0 && _llm_duration.Enabled)", generated, StringComparison.Ordinal);
     }
 
     private const string ResultSource = """

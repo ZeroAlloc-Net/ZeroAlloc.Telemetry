@@ -17,7 +17,24 @@ internal sealed class ChatInstrumented : IChat
 
     public global::System.Threading.Tasks.ValueTask<global::ChatResult> ChatAsync(string operation, string model, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        Activity? _activity = null;
+        try
+        {
+            _activity = _activitySource.HasListeners()
+                ? _activitySource.StartActivity("ChatAsync", ActivityKind.Client, default(ActivityContext), _startTags_ChatAsync_0(operation, model, ct))
+                : null;
+            if (_activity is not null)
+            {
+                _activity.DisplayName = string.Create(global::System.Globalization.CultureInfo.InvariantCulture, $"{operation}{" "}{model}");
+            }
+        }
+        catch (Exception _ex)
+        {
+            _activity?.Dispose();
+            return _fault_ChatAsync_0(_ex);
+        }
+
+        if (_activity is null)
         {
             try
             {
@@ -28,21 +45,32 @@ internal sealed class ChatInstrumented : IChat
                 return _fault_ChatAsync_0(_ex);
             }
         }
-        return _core_ChatAsync_0(operation, model, ct);
-    }
 
-    private async global::System.Threading.Tasks.ValueTask<global::ChatResult> _core_ChatAsync_0(string operation, string model, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.HasListeners()
-            ? _activitySource.StartActivity("ChatAsync", ActivityKind.Client, default(ActivityContext), _startTags_ChatAsync_0(operation, model, ct))
-            : null;
-        if (_activity is not null)
-        {
-            _activity.DisplayName = string.Create(global::System.Globalization.CultureInfo.InvariantCulture, $"{operation}{" "}{model}");
-        }
+        global::System.Threading.Tasks.ValueTask<global::ChatResult> _pending;
         try
         {
-            var _result = await _inner.ChatAsync(operation, model, ct).ConfigureAwait(false);
+            _pending = _inner.ChatAsync(operation, model, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_ChatAsync_0(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_ChatAsync_0(_pending, _activity, operation, model, ct);
+
+        return _core_ChatAsync_0(_pending, _activity, operation, model, ct);
+    }
+
+    private async global::System.Threading.Tasks.ValueTask<global::ChatResult> _core_ChatAsync_0(global::System.Threading.Tasks.ValueTask<global::ChatResult> _pending, Activity? _activity, string operation, string model, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             _activity?.SetTag("gen_ai.response.model", _result.ResponseModel);
             if (_activity is not null && _result.IsFailure)
                 _activity.SetStatus(ActivityStatusCode.Error, _result.Error?.Message);
@@ -58,6 +86,30 @@ internal sealed class ChatInstrumented : IChat
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.ValueTask<global::ChatResult> _done_ChatAsync_0(global::System.Threading.Tasks.ValueTask<global::ChatResult> _pending, Activity? _activity, string operation, string model, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = _pending.GetAwaiter().GetResult();
+            _activity?.SetTag("gen_ai.response.model", _result.ResponseModel);
+            if (_activity is not null && _result.IsFailure)
+                _activity.SetStatus(ActivityStatusCode.Error, _result.Error?.Message);
+            return new(_result);
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_ChatAsync_0(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_ChatAsync_0(_ex);
         }
     }
 

@@ -17,7 +17,11 @@ internal sealed class AwkwardInstrumented : IAwkward
 
     public global::System.Threading.Tasks.Task<string> RunAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        var _activity = _activitySource.StartActivity("awkward.run");
+        _activity?.SetTag("quote", "he said \"hi\"");
+        _activity?.SetTag("path", "C:\\temp\\x");
+
+        if (_activity is null)
         {
             try
             {
@@ -28,17 +32,32 @@ internal sealed class AwkwardInstrumented : IAwkward
                 return _fault_RunAsync_0(_ex);
             }
         }
-        return _core_RunAsync_0(ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<string> _core_RunAsync_0(global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("awkward.run");
-        _activity?.SetTag("quote", "he said \"hi\"");
-        _activity?.SetTag("path", "C:\\temp\\x");
+        global::System.Threading.Tasks.Task<string> _pending;
         try
         {
-            var _result = await _inner.RunAsync(ct).ConfigureAwait(false);
+            _pending = _inner.RunAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_RunAsync_0(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_RunAsync_0(_pending, _activity, ct);
+
+        return _core_RunAsync_0(_pending, _activity, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<string> _core_RunAsync_0(global::System.Threading.Tasks.Task<string> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -51,6 +70,27 @@ internal sealed class AwkwardInstrumented : IAwkward
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<string> _done_RunAsync_0(global::System.Threading.Tasks.Task<string> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = _pending.GetAwaiter().GetResult();
+            return _pending;
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_RunAsync_0(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_RunAsync_0(_ex);
         }
     }
 

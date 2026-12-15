@@ -17,7 +17,9 @@ internal sealed class IngestInstrumented : IIngest
 
     public global::System.Threading.Tasks.Task<global::Result<global::System.Collections.Generic.IReadOnlyList<global::Chunk>, global::RagError>> ChunkAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        var _activity = _activitySource.StartActivity("ingest.chunk");
+
+        if (_activity is null)
         {
             try
             {
@@ -28,15 +30,32 @@ internal sealed class IngestInstrumented : IIngest
                 return _fault_ChunkAsync_0(_ex);
             }
         }
-        return _core_ChunkAsync_0(ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<global::Result<global::System.Collections.Generic.IReadOnlyList<global::Chunk>, global::RagError>> _core_ChunkAsync_0(global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("ingest.chunk");
+        global::System.Threading.Tasks.Task<global::Result<global::System.Collections.Generic.IReadOnlyList<global::Chunk>, global::RagError>> _pending;
         try
         {
-            var _result = await _inner.ChunkAsync(ct).ConfigureAwait(false);
+            _pending = _inner.ChunkAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_ChunkAsync_0(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_ChunkAsync_0(_pending, _activity, ct);
+
+        return _core_ChunkAsync_0(_pending, _activity, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<global::Result<global::System.Collections.Generic.IReadOnlyList<global::Chunk>, global::RagError>> _core_ChunkAsync_0(global::System.Threading.Tasks.Task<global::Result<global::System.Collections.Generic.IReadOnlyList<global::Chunk>, global::RagError>> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             var _tagged = _result;
             if (_tagged?.IsSuccess == true)
                 _activity?.SetTag("chunk.count", _tagged?.Value?.Count);
@@ -52,6 +71,30 @@ internal sealed class IngestInstrumented : IIngest
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<global::Result<global::System.Collections.Generic.IReadOnlyList<global::Chunk>, global::RagError>> _done_ChunkAsync_0(global::System.Threading.Tasks.Task<global::Result<global::System.Collections.Generic.IReadOnlyList<global::Chunk>, global::RagError>> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = _pending.GetAwaiter().GetResult();
+            var _tagged = _result;
+            if (_tagged?.IsSuccess == true)
+                _activity?.SetTag("chunk.count", _tagged?.Value?.Count);
+            return _pending;
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_ChunkAsync_0(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_ChunkAsync_0(_ex);
         }
     }
 

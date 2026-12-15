@@ -28,6 +28,33 @@ public sealed class MetricTagAllocationTests
     }
 
     /// <summary>
+    /// The async variant: <c>Task&lt;ModelReply&gt;</c> with a result tag. The inner task has completed
+    /// and is built once, so the call returns it as is.
+    /// </summary>
+    [Fact]
+    public void TaggedAsyncCall_WithNoListener_AllocatesNothing()
+    {
+        var proxy = new ModelServiceInstrumented(new CompletedModelService());
+
+        AllocationGate.AssertBudget(0, 1_000, () => _ = proxy.PingAsync(CancellationToken.None), "tagged async call with no listener");
+    }
+
+    /// <summary>
+    /// With a listener the inner task has already completed, so the proxy builds the tag list, records
+    /// the duration and returns the inner task: no state machine and no task of its own. The result's
+    /// model is a string, which does not box.
+    /// </summary>
+    [Fact]
+    public async Task TaggedAsyncCall_WithAMeterListener_AndACompletedInner_AllocatesNothing()
+    {
+        using var listener = new EnabledMeterListener(ModelMeterCollection.MeterName);
+        var proxy = new ModelServiceInstrumented(new CompletedModelService());
+
+        AllocationGate.AssertBudget(0, 1_000, () => _ = proxy.PingAsync(CancellationToken.None), "tagged async call with a meter listener, completed inner");
+        (await proxy.PingAsync(CancellationToken.None).ConfigureAwait(true)).Model.Should().Be("gpt-9-2026-09");
+    }
+
+    /// <summary>
     /// The control: the same proxy, once a listener enables its instruments, does build the tags.
     /// Without it, a proxy that never tagged at all would pass the test above.
     /// </summary>

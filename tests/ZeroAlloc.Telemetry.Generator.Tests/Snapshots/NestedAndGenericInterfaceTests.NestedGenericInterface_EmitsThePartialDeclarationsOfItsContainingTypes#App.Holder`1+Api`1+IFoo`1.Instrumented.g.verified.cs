@@ -25,6 +25,11 @@ public sealed class FooInstrumented<V> : IFoo<V>
     public V? Get(T t, U u)
     {
         using var _activity = _activitySource.StartActivity("get");
+        if (_activity is null)
+        {
+            return _inner.Get(t, u);
+        }
+
         try
         {
             var _result = _inner.Get(t, u);

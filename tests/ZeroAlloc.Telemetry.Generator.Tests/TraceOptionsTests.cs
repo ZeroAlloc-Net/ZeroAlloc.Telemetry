@@ -198,10 +198,12 @@ public class TraceOptionsTests
         run.Errors.Should().BeEmpty();
         run.Warnings.Should().BeEmpty();
         var proxy = Proxy(run, "IOps");
+        // The start tags can throw, so an awaitable method starts its span inside a try block and
+        // hands a throw back as a faulted awaitable, as the async core did.
         proxy.Should().Contain("""
-                    using var _activity = _activitySource.HasListeners()
-                        ? _activitySource.StartActivity("ChatAsync", ActivityKind.Client, default(ActivityContext), _startTags_ChatAsync_0(operation, request, topK))
-                        : null;
+                        _activity = _activitySource.HasListeners()
+                            ? _activitySource.StartActivity("ChatAsync", ActivityKind.Client, default(ActivityContext), _startTags_ChatAsync_0(operation, request, topK))
+                            : null;
             """.Replace("\r", "", StringComparison.Ordinal));
         proxy.Should().Contain("""
                 private static TagList _startTags_ChatAsync_0(string operation, global::Request request, int topK)
@@ -283,15 +285,18 @@ public class TraceOptionsTests
         var described = MethodText(proxy, "DescribedAsync()", "Explicit()");
         var explicitOptIn = MethodText(proxy, "Explicit()", "QuietAsync()");
         var quiet = MethodText(proxy, "QuietAsync()", null);
-        foreach (var method in new[] { described, explicitOptIn, quiet })
-            CountOf(method, "_activity?.SetTag(\"error.type\", _ex.GetType().FullName);").Should().Be(1);
+        // An awaitable method records its failure twice: in the async core, and in the sync twin that
+        // handles an inner call that already completed.
+        CountOf(explicitOptIn, "_activity?.SetTag(\"error.type\", _ex.GetType().FullName);").Should().Be(1);
+        foreach (var method in new[] { described, quiet })
+            CountOf(method, "_activity?.SetTag(\"error.type\", _ex.GetType().FullName);").Should().Be(2);
 
         CountOf(explicitOptIn, "_activity?.SetStatus(ActivityStatusCode.Error, _ex.Message);").Should().Be(1);
         CountOf(explicitOptIn, "_activity?.SetStatus(ActivityStatusCode.Error);").Should().Be(0);
         foreach (var method in new[] { described, quiet })
         {
             CountOf(method, "_activity?.SetStatus(ActivityStatusCode.Error, _ex.Message);").Should().Be(0);
-            CountOf(method, "_activity?.SetStatus(ActivityStatusCode.Error);").Should().Be(1);
+            CountOf(method, "_activity?.SetStatus(ActivityStatusCode.Error);").Should().Be(2);
         }
     }
 
@@ -339,7 +344,11 @@ public class TraceOptionsTests
         CountOf(proxy, "catch (OperationCanceledException) when (ct.IsCancellationRequested)").Should().Be(1);
         CountOf(proxy, "catch (OperationCanceledException) when (first.IsCancellationRequested || second.IsCancellationRequested)").Should().Be(1);
         CountOf(proxy, "catch (OperationCanceledException)").Should().Be(2);
-        CountOf(proxy, "_activity?.SetTag(\"cancelled\", true);").Should().Be(2);
+        // The sync twin of each core, for an inner call that already completed, catches it too and
+        // hands it back as a canceled awaitable.
+        CountOf(proxy, "catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)").Should().Be(1);
+        CountOf(proxy, "catch (OperationCanceledException _oce) when (first.IsCancellationRequested || second.IsCancellationRequested)").Should().Be(1);
+        CountOf(proxy, "_activity?.SetTag(\"cancelled\", true);").Should().Be(4);
     }
 
     /// <summary>
@@ -416,9 +425,10 @@ public class TraceOptionsTests
         run.Errors.Should().BeEmpty();
         var proxy = Proxy(run, "IOps");
 
-        // Plain and result each add it on the throw path: the result tag cannot apply there.
-        CountOf(proxy, ".Add(\"error.type\", _ex.GetType().FullName);").Should().Be(2);
-        CountOf(proxy, ".Add(\"error.type\", \"custom\");").Should().Be(2);
+        // Plain and result each add it on the throw path: the result tag cannot apply there. Each
+        // method has its async core and the sync twin for a completed inner call.
+        CountOf(proxy, ".Add(\"error.type\", _ex.GetType().FullName);").Should().Be(4);
+        CountOf(proxy, ".Add(\"error.type\", \"custom\");").Should().Be(4);
         // Only the guarded method's core catch reads no exception.
         CountOf(proxy, "catch (Exception)\n").Should().Be(1);
     }

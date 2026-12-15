@@ -20,7 +20,9 @@ internal sealed class ChatInstrumented : IChat
 
     public global::System.Threading.Tasks.Task<global::Result<global::TokenUsage, global::LlmError>> CompleteAsync(string prompt, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners() && !_llm_tokens_input.Enabled && !_llm_tokens_output.Enabled && !_llm_cost.Enabled)
+        var _activity = _activitySource.StartActivity("llm.complete");
+
+        if (_activity is null && !_llm_tokens_input.Enabled && !_llm_tokens_output.Enabled && !_llm_cost.Enabled)
         {
             try
             {
@@ -31,15 +33,32 @@ internal sealed class ChatInstrumented : IChat
                 return _fault_CompleteAsync_0(_ex);
             }
         }
-        return _core_CompleteAsync_0(prompt, ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<global::Result<global::TokenUsage, global::LlmError>> _core_CompleteAsync_0(string prompt, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("llm.complete");
+        global::System.Threading.Tasks.Task<global::Result<global::TokenUsage, global::LlmError>> _pending;
         try
         {
-            var _result = await _inner.CompleteAsync(prompt, ct).ConfigureAwait(false);
+            _pending = _inner.CompleteAsync(prompt, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_CompleteAsync_0(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_CompleteAsync_0(_pending, _activity, prompt, ct);
+
+        return _core_CompleteAsync_0(_pending, _activity, prompt, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<global::Result<global::TokenUsage, global::LlmError>> _core_CompleteAsync_0(global::System.Threading.Tasks.Task<global::Result<global::TokenUsage, global::LlmError>> _pending, Activity? _activity, string prompt, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             var _tagged = _result;
             if (_tagged?.IsSuccess == true)
                 _activity?.SetTag("gen_ai.usage.input_tokens", _tagged?.Value?.Input);
@@ -61,6 +80,36 @@ internal sealed class ChatInstrumented : IChat
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<global::Result<global::TokenUsage, global::LlmError>> _done_CompleteAsync_0(global::System.Threading.Tasks.Task<global::Result<global::TokenUsage, global::LlmError>> _pending, Activity? _activity, string prompt, global::System.Threading.CancellationToken ct)
+    {
+        using var _span = _activity;
+        try
+        {
+            var _result = _pending.GetAwaiter().GetResult();
+            var _tagged = _result;
+            if (_tagged?.IsSuccess == true)
+                _activity?.SetTag("gen_ai.usage.input_tokens", _tagged?.Value?.Input);
+            if (_tagged?.IsSuccess == true && _tagged?.Value?.Input is { } _read0)
+                _llm_tokens_input.Add(_read0);
+            if (_tagged?.IsSuccess == true && _tagged?.Value?.Output is { } _read1)
+                _llm_tokens_output.Add(_read1);
+            if (_tagged?.IsSuccess == true && _tagged?.Value?.Cost is { } _read2)
+                _llm_cost.Record((double)_read2);
+            return _pending;
+        }
+        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+        {
+            _activity?.SetTag("cancelled", true);
+            return _fault_CompleteAsync_0(_oce);
+        }
+        catch (Exception _ex)
+        {
+            _activity?.SetTag("error.type", _ex.GetType().FullName);
+            _activity?.SetStatus(ActivityStatusCode.Error);
+            return _fault_CompleteAsync_0(_ex);
         }
     }
 
