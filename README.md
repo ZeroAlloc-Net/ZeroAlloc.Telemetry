@@ -75,15 +75,18 @@ In an application, register the proxy in DI in place of the implementation, and 
 
 ## Performance
 
-No listener attached. .NET 10.0.13, BenchmarkDotNet v0.15.8. Time is relative to the uninstrumented call in the same run; allocations are exact.
+Measured 2026-12-15 on an Intel Core i9-12900HK laptop, Windows 11, .NET 10.0.16, BenchmarkDotNet 0.15.8, three launches. Allocations are exact; speed is a same-run ratio, with the proxy as 1.00.
 
-| Method | Time vs direct call | Allocated |
-|---|---:|---:|
-| Direct call, no instrumentation | 1× | 0 B |
-| Hand-written wrapper, always `async` (naive) | 60.6× | 0 B |
-| **ZA.Telemetry generated proxy** | **8.1×** | **0 B** |
+| Situation | Method | Time vs ZA proxy | Launch range | Allocated |
+|---|---|---:|---:|---:|
+| No listener | Hand-written wrapper, always `async` (naive) | 4.59× | 4.56–4.60 | 0 B |
+| No listener | **ZA.Telemetry generated proxy** | **1.00** | | **0 B** |
+| Tracer drops every span | Hand-written wrapper, always `async` (naive) | 2.82× | 2.69–3.05 | not measured |
+| Tracer drops every span | **ZA.Telemetry generated proxy** | **1.00** | | **48 B** |
 
-The naive wrapper always runs its `async` state machine, takes timestamps and calls instruments nobody listens to, so it is not the fair comparison: a hand-written wrapper with the same early return as the proxy is. The benchmark now has that wrapper as its baseline, and the table above keeps the earlier rows until they are re-measured. A sampled-out tracer has its own benchmark class. Methodology and the commands to run: [docs/performance.md](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/blob/main/docs/performance.md).
+With a tracer whose sampler drops every span, the 48 B are `ActivitySource.StartActivity` itself, which allocates them whenever a listener is subscribed. The proxy adds nothing to it.
+
+The naive wrapper always runs its `async` state machine, takes timestamps and calls instruments nobody listens to, so it is not the fair comparison: a hand-written wrapper with the same early return as the proxy is. With no listener that wrapper takes about a nanosecond, too short to give a ratio worth publishing, so it is not in the table; the proxy takes several times as long as it. Methodology and the commands to run: [docs/performance.md](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/blob/main/docs/performance.md).
 
 ## Learn more
 

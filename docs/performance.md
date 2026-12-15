@@ -105,26 +105,40 @@ Tags, when present, go into a `TagList` struct on the stack, never a `params` ar
 ## Head-to-head vs hand-written ActivitySource
 
 <!-- BENCH:START -->
-_Last refreshed: 2026-10-21. The rows below were measured against the naive wrapper only; see "Benchmarks to re-run" below._
+_Last refreshed: 2026-12-15, with both benchmark classes._
 
-The realistic alternative to ZA.Telemetry's generator is hand-written `ActivitySource` + `Meter` wrapping. There are two ways to write it. The naive one wraps every instrumented method in an `async` method with `using var activity = source.StartActivity(...); counter.Add(1); histogram.Record(...)`. The careful one returns the inner call as is when nothing listens, which is what the proxy does. `HandWrittenComparisonBenchmark` has both, with the careful one as its baseline, and `SampledOutBenchmark` repeats the comparison with a tracer subscribed whose sampler drops every span. The table below is the earlier run, which had only the naive wrapper.
+The realistic alternative to ZA.Telemetry's generator is hand-written `ActivitySource` + `Meter` wrapping. There are two ways to write it. The naive one wraps every instrumented method in an `async` method with `using var activity = source.StartActivity(...); counter.Add(1); histogram.Record(...)`. The careful one returns the inner call as is when nothing listens, which is what the proxy does. `HandWrittenComparisonBenchmark` has both, with the careful one as its baseline, and `SampledOutBenchmark` repeats the comparison with a tracer subscribed whose sampler drops every span.
 
-.NET 10.0.13, BenchmarkDotNet v0.15.8, Windows 11 on an otherwise idle i9-12900HK; out of process, three launches, pinned to two performance cores. The benchmark methods return the service's `ValueTask<int>` directly, so the rows show only what each wrapper adds.
+Measured 2026-12-15 on an Intel Core i9-12900HK laptop (AC power, Windows 11, .NET 10.0.16, BenchmarkDotNet 0.15.8); out of process, three launches, not pinned to cores, with chat clients and a browser open. The benchmark methods return the service's `ValueTask<int>` directly, so the rows show only what each wrapper adds.
 
-> Allocations are exact. Speed is shown as same-run ratios; absolute timings are not published.
+> Allocations are exact. Speed is shown as same-run ratios, per launch; absolute timings are not published.
+
+**No listener** (`HandWrittenComparisonBenchmark`):
 
 | Method | Time vs ZA proxy | Launch range | Allocated |
 |---|---:|---:|---:|
-| Hand-written `ActivitySource` + `Counter` + `Histogram`, always `async` (naive) | 7.51× | 7.47–7.59 | 0 B |
+| Hand-written `ActivitySource` + `Counter` + `Histogram`, always `async` (naive) | 4.59× | 4.56–4.60 | 0 B |
 | **ZA.Telemetry generated proxy** | **1.00** | | **0 B** |
 
-Neither wrapper allocates in the no-listeners path. Against the uninstrumented direct call, which takes well under a nanosecond, the proxy took 8.1 times as long and the naive wrapper 61 times. That gap is the cost of the naive wrapper not returning early: it runs its `async` state machine, takes two `Stopwatch` timestamps, and calls `Counter.Add` and `Histogram.Record` on instruments nobody is listening to. A wrapper with the same early return closes it, so the naive ratio says what forgetting the early return costs, not what the proxy saves over careful hand-written code.
+**A tracer whose sampler drops every span** (`SampledOutBenchmark`), against the hand-written wrapper that starts the span first and returns early, as the baseline:
+
+| Method | Time vs hand-written early return | Launch range | Allocated |
+|---|---:|---:|---:|
+| Hand-written, span first, early return (baseline) | 1.00 | | 48 B |
+| **ZA.Telemetry generated proxy** | **0.61** | 0.54–0.67 | **48 B** |
+| Hand-written, always `async` (naive) | 1.72 | 1.46–2.03 | not measured |
+
+Three limits on these numbers:
+
+- **The no-listener baseline is not a usable ratio.** The hand-written early return and the direct call each take about a nanosecond, and both runs came out bimodal. BenchmarkDotNet printed ratios against them, but at that size a few tenths of a nanosecond move the ratio by tens of percent, so none are published. What the three launches do show is that the proxy takes at least five times as long as the hand-written early return when nothing listens. The proxy starts the span before it checks for listeners; the baseline only asks the source whether it has any.
+- **The sampled-out baseline is noisy.** It was bimodal and its three launches ran 22 to 28 ns, so the proxy-over-baseline ratio spans 0.54 to 0.67. The proxy came out faster than the hand-written wrapper in every launch, but treat that as "no slower", not as a figure to quote.
+- **BenchmarkDotNet's Allocated column read 0 B for every row of the sampled-out run, which is wrong.** `ActivitySource.StartActivity` allocates 48 B per call when a listener is subscribed, even when the sampler returns `None`. A console loop around `GC.GetAllocatedBytesForCurrentThread` measured 48 B on .NET 10.0.16, and `SampledOutAllocationTests` asserts it. The 48 B in the table comes from those, not from the benchmark output. The naive wrapper's figure was not measured the same way.
+
+The naive ratios say what forgetting the early return costs: its `async` state machine, two `Stopwatch` timestamps, and `Counter.Add` and `Histogram.Record` on instruments nobody is listening to. They do not say what the proxy saves over careful hand-written code.
 
 **The takeaway**: ZA.Telemetry's value isn't faster instrumentation than careful hand-writing — it's eliminating the boilerplate so every instrumented method gets the same early return + try/finally + counter + histogram pattern, with zero risk of forgetting to dispose an Activity, skip a metric or skip the early return.
 
-### Benchmarks to re-run
-
-The classes and rows changed after the table above was measured, so its ratios are not refreshed. Run on a quiet machine, three launches:
+To reproduce, three launches:
 
 ```bash
 dotnet run -c Release --project benchmarks/ZeroAlloc.Telemetry.Benchmarks -- --filter '*HandWrittenComparisonBenchmark*' --launchCount 3
@@ -141,7 +155,7 @@ The [benchmarks/ZeroAlloc.Telemetry.Benchmarks](https://github.com/ZeroAlloc-Net
 
 The claim to verify: the proxy path allocates `0 B/op` when no listener is attached, matching the baseline byte-for-byte. (`SampledOutBenchmark` shows the sampled-out case, where the proxy allocates the 48 B of `StartActivity`.) The latency delta measures the `StartActivity` call and the `Enabled` checks the proxy makes before handing the call to the inner service.
 
-Measured in the same run as the comparison above:
+Measured on 2026-10-21 in one run, on an idle i9-12900HK. `InstrumentedProxyBenchmark` was not part of the 2026-12-15 run above, so these rows are not refreshed, and the direct call is under a nanosecond, so the ratio is only indicative:
 
 | Benchmark | Ratio | Allocated |
 |---|---:|---:|
