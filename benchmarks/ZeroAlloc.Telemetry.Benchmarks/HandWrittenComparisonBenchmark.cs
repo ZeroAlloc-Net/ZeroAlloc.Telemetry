@@ -11,11 +11,12 @@ namespace ZeroAlloc.Telemetry.Benchmarks;
 // developers reach for when they want trace spans + metrics without a
 // source generator.
 //
-// Both rows exercise the "no listeners attached" hot path, the common
-// production profile when tracing is sampled out. Activity.StartActivity
-// returns null in that case; the counter increment is a single interlocked
-// add. The question is whether ZA's generated code adds overhead vs the
-// hand-rolled equivalent.
+// Every row exercises the "no listeners attached" hot path. Two hand-written wrappers are
+// compared. The baseline is the one an author who cares writes: it returns the inner call
+// as is when nothing listens, the same early return the proxy has. The naive one always wraps
+// the call in an async method with a span and timestamps, which is what the first draft of such
+// a wrapper usually is; it is kept as a second row, since it is the cost of not remembering the
+// early return. The ratio that matters is the proxy against the baseline.
 //
 // The benchmark methods return the ValueTask itself rather than awaiting it in an async Task
 // method, whose state machine and Task allocate 72 B per call and would hide what the proxy adds.
@@ -31,6 +32,7 @@ public class HandWrittenComparisonBenchmark
     private IOrderService _direct = null!;
     private IOrderService _zaProxy = null!;
     private HandWrittenOrderService _handWritten = null!;
+    private HandWrittenEarlyReturnOrderService _handWrittenEarlyReturn = null!;
 
     [GlobalSetup]
     public void Setup()
@@ -38,14 +40,20 @@ public class HandWrittenComparisonBenchmark
         _direct = new OrderService();
         _zaProxy = new OrderServiceInstrumented(_direct);
         _handWritten = new HandWrittenOrderService(_direct);
+        _handWrittenEarlyReturn = new HandWrittenEarlyReturnOrderService(_direct);
     }
 
-    [Benchmark(Baseline = true, Description = "Direct call (no instrumentation)")]
+    [Benchmark(Baseline = true, Description = "Hand-written with early return")]
+    [BenchmarkCategory("NoListeners")]
+    public ValueTask<int> HandWrittenEarlyReturn()
+        => _handWrittenEarlyReturn.CreateAsync("cust-1", CancellationToken.None);
+
+    [Benchmark(Description = "Direct call (no instrumentation)")]
     [BenchmarkCategory("NoListeners")]
     public ValueTask<int> Direct()
         => _direct.CreateAsync("cust-1", CancellationToken.None);
 
-    [Benchmark(Description = "Hand-written ActivitySource + Counter")]
+    [Benchmark(Description = "Hand-written ActivitySource + Counter, always async")]
     [BenchmarkCategory("NoListeners")]
     public ValueTask<int> HandWritten()
         => _handWritten.CreateAsync("cust-1", CancellationToken.None);
@@ -55,8 +63,32 @@ public class HandWrittenComparisonBenchmark
     public ValueTask<int> Za_Proxy()
         => _zaProxy.CreateAsync("cust-1", CancellationToken.None);
 
-    // The hand-written equivalent of what ZA.Telemetry's generator emits:
-    // start an Activity, increment a counter, record a histogram, dispose.
+    // The hand-written equivalent of what ZA.Telemetry's generator emits for the no-listener
+    // path: nothing listens and no instrument is enabled, so the inner call is returned as is.
+    // When something does listen, the recording goes through the same async method as the
+    // naive wrapper below.
+    public sealed class HandWrittenEarlyReturnOrderService : IOrderService
+    {
+        private readonly IOrderService _inner;
+        private readonly HandWrittenOrderService _recorded;
+
+        public HandWrittenEarlyReturnOrderService(IOrderService inner)
+        {
+            _inner = inner;
+            _recorded = new HandWrittenOrderService(inner);
+        }
+
+        public ValueTask<int> CreateAsync(string customerId, CancellationToken ct)
+        {
+            if (!s_handSource.HasListeners() && !s_handCreated.Enabled && !s_handDuration.Enabled)
+                return _inner.CreateAsync(customerId, ct);
+
+            return _recorded.CreateAsync(customerId, ct);
+        }
+    }
+
+    // The naive hand-written wrapper: start an Activity, increment a counter, record a
+    // histogram, dispose, all in an async method, whether or not anything listens.
     public sealed class HandWrittenOrderService : IOrderService
     {
         private readonly IOrderService _inner;
