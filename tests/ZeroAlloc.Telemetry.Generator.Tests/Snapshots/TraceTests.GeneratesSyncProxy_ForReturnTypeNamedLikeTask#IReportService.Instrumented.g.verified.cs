@@ -18,15 +18,15 @@ internal sealed class ReportServiceInstrumented : IReportService
 
     public global::TaskReport Build()
     {
-        if (!_reports_built.Enabled)
+        if (!ReportServiceInstrumented._reports_built.Enabled)
         {
-            return _inner.Build();
+            return this._inner.Build();
         }
 
         try
         {
-            var _result = _inner.Build();
-            _reports_built.Add(1);
+            var _result = this._inner.Build();
+            ReportServiceInstrumented._reports_built.Add(1);
             return _result;
         }
         catch (Exception)

@@ -20,12 +20,12 @@ internal sealed class JevOperationsInstrumented : IJevOperations
     public global::System.Threading.Tasks.ValueTask<int> AskAsync(global::System.Uri endpoint, global::Jev.AskRequest request, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (JevOperationsInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("ask", ActivityKind.Internal, default(ActivityContext), _startTags_AskAsync_0(endpoint, request, ct));
+                _activity = JevOperationsInstrumented._activitySource.StartActivity("ask", ActivityKind.Internal, default(ActivityContext), _startTags_AskAsync_0(endpoint, request, ct));
             }
             catch (Exception _ex)
             {
@@ -47,7 +47,7 @@ internal sealed class JevOperationsInstrumented : IJevOperations
         {
             try
             {
-                return _inner.AskAsync(endpoint, request, ct);
+                return this._inner.AskAsync(endpoint, request, ct);
             }
             catch (Exception _ex)
             {
@@ -58,7 +58,7 @@ internal sealed class JevOperationsInstrumented : IJevOperations
         global::System.Threading.Tasks.ValueTask<int> _pending;
         try
         {
-            _pending = _inner.AskAsync(endpoint, request, ct);
+            _pending = this._inner.AskAsync(endpoint, request, ct);
         }
         catch (Exception _ex)
         {

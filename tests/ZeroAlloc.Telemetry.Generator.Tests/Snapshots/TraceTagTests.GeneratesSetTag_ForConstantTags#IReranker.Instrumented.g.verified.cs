@@ -18,12 +18,12 @@ internal sealed class RerankerInstrumented : IReranker
     public global::System.Threading.Tasks.Task<string> RerankAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (RerankerInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("rerank.run");
+                _activity = RerankerInstrumented._activitySource.StartActivity("rerank.run");
                 _activity?.SetTag("reranker.type", "CohereReranker");
                 _activity?.SetTag("gen_ai.operation.name", "chat");
                 _activity?.SetTag("vectorstore.hybrid", true);
@@ -50,7 +50,7 @@ internal sealed class RerankerInstrumented : IReranker
         {
             try
             {
-                return _inner.RerankAsync(ct);
+                return this._inner.RerankAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -61,7 +61,7 @@ internal sealed class RerankerInstrumented : IReranker
         global::System.Threading.Tasks.Task<string> _pending;
         try
         {
-            _pending = _inner.RerankAsync(ct);
+            _pending = this._inner.RerankAsync(ct);
         }
         catch (Exception _ex)
         {

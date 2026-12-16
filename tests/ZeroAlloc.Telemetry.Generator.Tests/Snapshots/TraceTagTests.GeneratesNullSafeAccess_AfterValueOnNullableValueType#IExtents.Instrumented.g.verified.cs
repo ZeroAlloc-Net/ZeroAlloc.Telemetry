@@ -18,12 +18,12 @@ internal sealed class ExtentsInstrumented : IExtents
     public global::System.Threading.Tasks.Task<global::Extent?> WidthAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (ExtentsInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("extents.width");
+                _activity = ExtentsInstrumented._activitySource.StartActivity("extents.width");
             }
             catch (Exception _ex)
             {
@@ -45,7 +45,7 @@ internal sealed class ExtentsInstrumented : IExtents
         {
             try
             {
-                return _inner.WidthAsync(ct);
+                return this._inner.WidthAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -56,7 +56,7 @@ internal sealed class ExtentsInstrumented : IExtents
         global::System.Threading.Tasks.Task<global::Extent?> _pending;
         try
         {
-            _pending = _inner.WidthAsync(ct);
+            _pending = this._inner.WidthAsync(ct);
         }
         catch (Exception _ex)
         {
@@ -141,12 +141,12 @@ internal sealed class ExtentsInstrumented : IExtents
     public global::System.Threading.Tasks.Task<bool?> FlagAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (ExtentsInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("extents.flag");
+                _activity = ExtentsInstrumented._activitySource.StartActivity("extents.flag");
             }
             catch (Exception _ex)
             {
@@ -168,7 +168,7 @@ internal sealed class ExtentsInstrumented : IExtents
         {
             try
             {
-                return _inner.FlagAsync(ct);
+                return this._inner.FlagAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -179,7 +179,7 @@ internal sealed class ExtentsInstrumented : IExtents
         global::System.Threading.Tasks.Task<bool?> _pending;
         try
         {
-            _pending = _inner.FlagAsync(ct);
+            _pending = this._inner.FlagAsync(ct);
         }
         catch (Exception _ex)
         {

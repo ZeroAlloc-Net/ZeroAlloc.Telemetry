@@ -18,12 +18,12 @@ internal sealed class IngestInstrumented : IIngest
     public global::System.Threading.Tasks.Task StoreAsync(string source, global::System.Collections.Generic.IReadOnlyList<string> chunks, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (IngestInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("ingest.store");
+                _activity = IngestInstrumented._activitySource.StartActivity("ingest.store");
                 _activity?.SetTag("ingest.source", source);
             }
             catch (Exception _ex)
@@ -46,7 +46,7 @@ internal sealed class IngestInstrumented : IIngest
         {
             try
             {
-                return _inner.StoreAsync(source, chunks, ct);
+                return this._inner.StoreAsync(source, chunks, ct);
             }
             catch (Exception _ex)
             {
@@ -57,7 +57,7 @@ internal sealed class IngestInstrumented : IIngest
         global::System.Threading.Tasks.Task _pending;
         try
         {
-            _pending = _inner.StoreAsync(source, chunks, ct);
+            _pending = this._inner.StoreAsync(source, chunks, ct);
         }
         catch (Exception _ex)
         {

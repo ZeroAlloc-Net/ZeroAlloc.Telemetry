@@ -58,7 +58,7 @@ internal static class ProxyWriter
             if (HasStartTags(model.Methods[i]))
                 WriteStartTagsMethod(written, model.Methods[i], i);
 
-            sb.Append(ResolveNames(written.ToString(), model.Methods[i].Parameters));
+            sb.Append(ResolveNames(written.ToString(), model.Methods[i].Parameters, model.ProxyName + model.TypeParameters));
         }
 
         if (model.Methods.Any(static m => m.ResultMetrics.Any(static r => r.Each is EachKind.Span or EachKind.Memory)))
@@ -67,7 +67,7 @@ internal static class ProxyWriter
         sb.AppendLine("}");
         for (var i = 0; i < model.ContainingTypes.Count; i++)
             sb.AppendLine("}");
-        return ResolveNames(sb.ToString(), EquatableArray<ParameterModel>.Empty);
+        return ResolveNames(sb.ToString(), EquatableArray<ParameterModel>.Empty, model.ProxyName + model.TypeParameters);
     }
 
     /// <summary>The comment, pragma, nullable context and usings every proxy file starts with.</summary>
@@ -329,7 +329,7 @@ internal static class ProxyWriter
         var caller = LocalName(method, CallerLocal);
         var dispose = LocalName(method, DisposeLocal);
         sb.AppendLine("        Activity? \u0001_activity\u0002 = null;");
-        sb.AppendLine("        if (_activitySource.HasListeners())");
+        sb.AppendLine("        if (\u0003_activitySource.HasListeners())");
         sb.AppendLine("        {");
         sb.AppendLine($"            var {caller} = Activity.Current;");
         sb.AppendLine("            try");
@@ -438,8 +438,13 @@ internal static class ProxyWriter
     private const char NameStart = '\u0001';
     private const char NameEnd = '\u0002';
 
-    private static string ResolveNames(string text, EquatableArray<ParameterModel> parameters)
+    // Static fields are read through the proxy's own name, so a parameter called like one cannot
+    // shadow it; instance fields are read through this. The marker stands for the type's name.
+    private const char TypeQualifier = '\u0003';
+
+    private static string ResolveNames(string text, EquatableArray<ParameterModel> parameters, string typeName)
     {
+        text = text.Replace(TypeQualifier.ToString(), typeName + ".");
         if (text.IndexOf(NameStart) < 0)
             return text;
 
@@ -785,7 +790,7 @@ internal static class ProxyWriter
         // A templated name was resolved against the wrapped instance in the constructor; a
         // constant one is emitted inline, so the common case stays a plain string literal.
         var spanName = method.TraceNameExpression is not null
-            ? SpanNameField(method, index)
+            ? "this." + SpanNameField(method, index)
             : Literal(method.TraceName!);
         var trace = method.Trace;
         var target = declaration is null ? "\u0001_activity\u0002" : declaration + " \u0001_activity\u0002";
@@ -794,25 +799,25 @@ internal static class ProxyWriter
         {
             // The tags go to StartActivity, so a sampler sees them. They are only collected when
             // something listens; StartActivity returns null without a listener anyway.
-            var start = $"_activitySource.StartActivity({spanName}, {trace!.Kind ?? "ActivityKind.Internal"}, default(ActivityContext), {StartTagsMethodName(method, index)}{method.TypeParameters}({string.Join(", ", ByValue(method).Select(p => Id(p.Name)))}))";
+            var start = $"\u0003_activitySource.StartActivity({spanName}, {trace!.Kind ?? "ActivityKind.Internal"}, default(ActivityContext), {StartTagsMethodName(method, index)}{method.TypeParameters}({string.Join(", ", ByValue(method).Select(p => Id(p.Name)))}))";
             if (listening)
             {
                 sb.AppendLine($"{indent}{target} = {start};");
             }
             else
             {
-                sb.AppendLine($"{indent}{target} = _activitySource.HasListeners()");
+                sb.AppendLine($"{indent}{target} = \u0003_activitySource.HasListeners()");
                 sb.AppendLine($"{indent}    ? {start}");
                 sb.AppendLine($"{indent}    : null;");
             }
         }
         else if (trace?.Kind is { } kind)
         {
-            sb.AppendLine($"{indent}{target} = _activitySource.StartActivity({spanName}, {kind});");
+            sb.AppendLine($"{indent}{target} = \u0003_activitySource.StartActivity({spanName}, {kind});");
         }
         else
         {
-            sb.AppendLine($"{indent}{target} = _activitySource.StartActivity({spanName});");
+            sb.AppendLine($"{indent}{target} = \u0003_activitySource.StartActivity({spanName});");
         }
     }
 

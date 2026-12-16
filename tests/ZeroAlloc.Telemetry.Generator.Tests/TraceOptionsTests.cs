@@ -126,7 +126,7 @@ public class TraceOptionsTests
 
         proxy.Should().Contain("_spanName_Search_1 = \"search k= \" + _implName;");
         proxy.Should().Contain("var _nameArg0 = request;");
-        proxy.Should().Contain("_activity.DisplayName = string.Create(global::System.Globalization.CultureInfo.InvariantCulture, $\"{\"search \"}{_nameArg0?.Model}{\" k=\"}{_nameArg1?.TopK}{\" \"}{_inner.GetType().Name}\");");
+        proxy.Should().Contain("_activity.DisplayName = string.Create(global::System.Globalization.CultureInfo.InvariantCulture, $\"{\"search \"}{_nameArg0?.Model}{\" k=\"}{_nameArg1?.TopK}{\" \"}{this._inner.GetType().Name}\");");
 
         proxy.Should().Contain("_activitySource.StartActivity(\"score\");");
         proxy.Should().Contain("if (_activity is not null)");
@@ -202,7 +202,7 @@ public class TraceOptionsTests
         // hands a throw back as a faulted awaitable, as the async core did. The block is entered
         // only when something listens, so the start does not check again.
         proxy.Should().Contain("""
-                            _activity = _activitySource.StartActivity("ChatAsync", ActivityKind.Client, default(ActivityContext), _startTags_ChatAsync_0(operation, request, topK));
+                            _activity = OpsInstrumented._activitySource.StartActivity("ChatAsync", ActivityKind.Client, default(ActivityContext), _startTags_ChatAsync_0(operation, request, topK));
             """.Replace("\r", "", StringComparison.Ordinal));
         proxy.Should().Contain("""
                 private static TagList _startTags_ChatAsync_0(string operation, global::Request request, int topK)

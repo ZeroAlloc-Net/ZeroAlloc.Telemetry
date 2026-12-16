@@ -18,12 +18,12 @@ internal sealed class RerankerInstrumented : IReranker
     public global::System.Threading.Tasks.Task<global::RerankOutcome> RerankAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (RerankerInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("rerank.run");
+                _activity = RerankerInstrumented._activitySource.StartActivity("rerank.run");
             }
             catch (Exception _ex)
             {
@@ -45,7 +45,7 @@ internal sealed class RerankerInstrumented : IReranker
         {
             try
             {
-                return _inner.RerankAsync(ct);
+                return this._inner.RerankAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -56,7 +56,7 @@ internal sealed class RerankerInstrumented : IReranker
         global::System.Threading.Tasks.Task<global::RerankOutcome> _pending;
         try
         {
-            _pending = _inner.RerankAsync(ct);
+            _pending = this._inner.RerankAsync(ct);
         }
         catch (Exception _ex)
         {
@@ -143,12 +143,12 @@ internal sealed class RerankerInstrumented : IReranker
     public global::System.Threading.Tasks.Task<double> ScoreAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (RerankerInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("rerank.score");
+                _activity = RerankerInstrumented._activitySource.StartActivity("rerank.score");
             }
             catch (Exception _ex)
             {
@@ -170,7 +170,7 @@ internal sealed class RerankerInstrumented : IReranker
         {
             try
             {
-                return _inner.ScoreAsync(ct);
+                return this._inner.ScoreAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -181,7 +181,7 @@ internal sealed class RerankerInstrumented : IReranker
         global::System.Threading.Tasks.Task<double> _pending;
         try
         {
-            _pending = _inner.ScoreAsync(ct);
+            _pending = this._inner.ScoreAsync(ct);
         }
         catch (Exception _ex)
         {

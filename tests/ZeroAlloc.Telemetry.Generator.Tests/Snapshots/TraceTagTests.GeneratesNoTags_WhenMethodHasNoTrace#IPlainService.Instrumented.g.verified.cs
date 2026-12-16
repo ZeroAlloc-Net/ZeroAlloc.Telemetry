@@ -18,11 +18,11 @@ internal sealed class PlainServiceInstrumented : IPlainService
 
     public global::System.Threading.Tasks.Task<string> RunAsync(string arg, global::System.Threading.CancellationToken ct)
     {
-        if (!_plain_calls.Enabled)
+        if (!PlainServiceInstrumented._plain_calls.Enabled)
         {
             try
             {
-                return _inner.RunAsync(arg, ct);
+                return this._inner.RunAsync(arg, ct);
             }
             catch (Exception _ex)
             {
@@ -33,7 +33,7 @@ internal sealed class PlainServiceInstrumented : IPlainService
         global::System.Threading.Tasks.Task<string> _pending;
         try
         {
-            _pending = _inner.RunAsync(arg, ct);
+            _pending = this._inner.RunAsync(arg, ct);
         }
         catch (Exception _ex)
         {
@@ -51,7 +51,7 @@ internal sealed class PlainServiceInstrumented : IPlainService
         try
         {
             var _result = await _pending.ConfigureAwait(false);
-            _plain_calls.Add(1);
+            PlainServiceInstrumented._plain_calls.Add(1);
             return _result;
         }
         catch (Exception)
@@ -67,7 +67,7 @@ internal sealed class PlainServiceInstrumented : IPlainService
             try
             {
                 var _result = _pending.GetAwaiter().GetResult();
-                _plain_calls.Add(1);
+                PlainServiceInstrumented._plain_calls.Add(1);
                 return _pending;
             }
             catch (Exception _ex)

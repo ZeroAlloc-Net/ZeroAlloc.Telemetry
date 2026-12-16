@@ -62,8 +62,12 @@ internal sealed class MetricFieldTable
     public IReadOnlyList<Field> Fields => _fields;
 
     /// <summary>The identifier of the field that records <paramref name="metric"/>.</summary>
+    /// <remarks>
+    /// Prefixed with the writer's type-name marker, which becomes the proxy's name: the field is
+    /// static, and read that way a parameter of the same name cannot shadow it.
+    /// </remarks>
     public string FieldFor(MetricModel metric) =>
-        _fields[_indexByKey[new MetricKey(metric.Kind, metric.Metric)]].FieldName;
+        "\u0003" + _fields[_indexByKey[new MetricKey(metric.Kind, metric.Metric)]].FieldName;
 
     public static MetricFieldTable Build(InstrumentModel model)
     {

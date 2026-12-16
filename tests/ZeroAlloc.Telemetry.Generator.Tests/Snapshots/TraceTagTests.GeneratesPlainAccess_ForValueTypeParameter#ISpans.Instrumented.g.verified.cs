@@ -18,12 +18,12 @@ internal sealed class SpansInstrumented : ISpans
     public global::System.Threading.Tasks.Task TakeAsync(global::System.ReadOnlyMemory<byte> buffer, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (SpansInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("spans.take");
+                _activity = SpansInstrumented._activitySource.StartActivity("spans.take");
                 _activity?.SetTag("span.length", buffer.Length);
             }
             catch (Exception _ex)
@@ -46,7 +46,7 @@ internal sealed class SpansInstrumented : ISpans
         {
             try
             {
-                return _inner.TakeAsync(buffer, ct);
+                return this._inner.TakeAsync(buffer, ct);
             }
             catch (Exception _ex)
             {
@@ -57,7 +57,7 @@ internal sealed class SpansInstrumented : ISpans
         global::System.Threading.Tasks.Task _pending;
         try
         {
-            _pending = _inner.TakeAsync(buffer, ct);
+            _pending = this._inner.TakeAsync(buffer, ct);
         }
         catch (Exception _ex)
         {

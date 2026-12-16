@@ -20,12 +20,12 @@ internal sealed class OrdersInstrumented : IOrders
     public global::System.Threading.Tasks.Task<global::Result<string, global::OrderError>> AcceptAsync(string orderId, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (OrdersInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("orders.accept");
+                _activity = OrdersInstrumented._activitySource.StartActivity("orders.accept");
             }
             catch (Exception _ex)
             {
@@ -43,11 +43,11 @@ internal sealed class OrdersInstrumented : IOrders
             }
         }
 
-        if (_activity is null && !_orders_accepted.Enabled && !_orders_accept_ms.Enabled)
+        if (_activity is null && !OrdersInstrumented._orders_accepted.Enabled && !OrdersInstrumented._orders_accept_ms.Enabled)
         {
             try
             {
-                return _inner.AcceptAsync(orderId, ct);
+                return this._inner.AcceptAsync(orderId, ct);
             }
             catch (Exception _ex)
             {
@@ -55,11 +55,11 @@ internal sealed class OrdersInstrumented : IOrders
             }
         }
 
-        var _sw = _orders_accept_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
+        var _sw = OrdersInstrumented._orders_accept_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
         global::System.Threading.Tasks.Task<global::Result<string, global::OrderError>> _pending;
         try
         {
-            _pending = _inner.AcceptAsync(orderId, ct);
+            _pending = this._inner.AcceptAsync(orderId, ct);
         }
         catch (Exception _ex)
         {
@@ -86,9 +86,9 @@ internal sealed class OrdersInstrumented : IOrders
             var _result = await _pending.ConfigureAwait(false);
             var _tagged = _result;
             if (_tagged?.IsSuccess == true)
-                _orders_accepted.Add(1);
+                OrdersInstrumented._orders_accepted.Add(1);
             if (_sw != 0 && _tagged?.IsSuccess == true)
-                _orders_accept_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                OrdersInstrumented._orders_accept_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -114,9 +114,9 @@ internal sealed class OrdersInstrumented : IOrders
                 var _result = _pending.GetAwaiter().GetResult();
                 var _tagged = _result;
                 if (_tagged?.IsSuccess == true)
-                    _orders_accepted.Add(1);
+                    OrdersInstrumented._orders_accepted.Add(1);
                 if (_sw != 0 && _tagged?.IsSuccess == true)
-                    _orders_accept_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                    OrdersInstrumented._orders_accept_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
                 return _pending;
             }
             catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)

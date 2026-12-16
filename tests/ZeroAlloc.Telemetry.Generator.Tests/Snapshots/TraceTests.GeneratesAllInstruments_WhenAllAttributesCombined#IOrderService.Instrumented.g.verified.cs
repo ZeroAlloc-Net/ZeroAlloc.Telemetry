@@ -20,12 +20,12 @@ internal sealed class OrderServiceInstrumented : IOrderService
     public global::System.Threading.Tasks.ValueTask<string> CreateOrderAsync(string orderId, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (OrderServiceInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("order.create");
+                _activity = OrderServiceInstrumented._activitySource.StartActivity("order.create");
             }
             catch (Exception _ex)
             {
@@ -43,11 +43,11 @@ internal sealed class OrderServiceInstrumented : IOrderService
             }
         }
 
-        if (_activity is null && !_orders_created.Enabled && !_order_create_ms.Enabled)
+        if (_activity is null && !OrderServiceInstrumented._orders_created.Enabled && !OrderServiceInstrumented._order_create_ms.Enabled)
         {
             try
             {
-                return _inner.CreateOrderAsync(orderId, ct);
+                return this._inner.CreateOrderAsync(orderId, ct);
             }
             catch (Exception _ex)
             {
@@ -55,11 +55,11 @@ internal sealed class OrderServiceInstrumented : IOrderService
             }
         }
 
-        var _sw = _order_create_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
+        var _sw = OrderServiceInstrumented._order_create_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
         global::System.Threading.Tasks.ValueTask<string> _pending;
         try
         {
-            _pending = _inner.CreateOrderAsync(orderId, ct);
+            _pending = this._inner.CreateOrderAsync(orderId, ct);
         }
         catch (Exception _ex)
         {
@@ -84,27 +84,27 @@ internal sealed class OrderServiceInstrumented : IOrderService
         try
         {
             var _result = await _pending.ConfigureAwait(false);
-            _orders_created.Add(1);
+            OrderServiceInstrumented._orders_created.Add(1);
             if (_sw != 0)
-                _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             _activity?.SetTag("cancelled", true);
             if (_sw != 0)
-                _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             throw;
         }
         catch (Exception _ex)
         {
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
-            if (_sw != 0 && _order_create_ms.Enabled)
+            if (_sw != 0 && OrderServiceInstrumented._order_create_ms.Enabled)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
             }
             throw;
         }
@@ -118,27 +118,27 @@ internal sealed class OrderServiceInstrumented : IOrderService
             try
             {
                 var _result = _pending.GetAwaiter().GetResult();
-                _orders_created.Add(1);
+                OrderServiceInstrumented._orders_created.Add(1);
                 if (_sw != 0)
-                    _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                    OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
                 return new(_result);
             }
             catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
             {
                 _activity?.SetTag("cancelled", true);
                 if (_sw != 0)
-                    _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                    OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
                 return _fault_CreateOrderAsync_0(_oce);
             }
             catch (Exception _ex)
             {
                 _activity?.SetTag("error.type", _ex.GetType().FullName);
                 _activity?.SetStatus(ActivityStatusCode.Error);
-                if (_sw != 0 && _order_create_ms.Enabled)
+                if (_sw != 0 && OrderServiceInstrumented._order_create_ms.Enabled)
                 {
                     var _metricTags0 = new TagList();
                     _metricTags0.Add("error.type", _ex.GetType().FullName);
-                    _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                    OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
                 }
                 return _fault_CreateOrderAsync_0(_ex);
             }

@@ -18,12 +18,12 @@ internal sealed class AwkwardInstrumented : IAwkward
     public global::System.Threading.Tasks.Task<string> RunAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (AwkwardInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("awkward.run");
+                _activity = AwkwardInstrumented._activitySource.StartActivity("awkward.run");
                 _activity?.SetTag("quote", "he said \"hi\"");
                 _activity?.SetTag("path", "C:\\temp\\x");
             }
@@ -47,7 +47,7 @@ internal sealed class AwkwardInstrumented : IAwkward
         {
             try
             {
-                return _inner.RunAsync(ct);
+                return this._inner.RunAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -58,7 +58,7 @@ internal sealed class AwkwardInstrumented : IAwkward
         global::System.Threading.Tasks.Task<string> _pending;
         try
         {
-            _pending = _inner.RunAsync(ct);
+            _pending = this._inner.RunAsync(ct);
         }
         catch (Exception _ex)
         {

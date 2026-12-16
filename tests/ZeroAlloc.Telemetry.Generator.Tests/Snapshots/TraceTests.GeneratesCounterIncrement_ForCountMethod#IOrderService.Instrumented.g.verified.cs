@@ -18,11 +18,11 @@ internal sealed class OrderServiceInstrumented : IOrderService
 
     public global::System.Threading.Tasks.ValueTask CreateOrderAsync(string orderId, global::System.Threading.CancellationToken ct)
     {
-        if (!_orders_created.Enabled)
+        if (!OrderServiceInstrumented._orders_created.Enabled)
         {
             try
             {
-                return _inner.CreateOrderAsync(orderId, ct);
+                return this._inner.CreateOrderAsync(orderId, ct);
             }
             catch (Exception _ex)
             {
@@ -33,7 +33,7 @@ internal sealed class OrderServiceInstrumented : IOrderService
         global::System.Threading.Tasks.ValueTask _pending;
         try
         {
-            _pending = _inner.CreateOrderAsync(orderId, ct);
+            _pending = this._inner.CreateOrderAsync(orderId, ct);
         }
         catch (Exception _ex)
         {
@@ -51,7 +51,7 @@ internal sealed class OrderServiceInstrumented : IOrderService
         try
         {
             await _pending.ConfigureAwait(false);
-            _orders_created.Add(1);
+            OrderServiceInstrumented._orders_created.Add(1);
         }
         catch (Exception)
         {
@@ -66,7 +66,7 @@ internal sealed class OrderServiceInstrumented : IOrderService
             try
             {
                 _pending.GetAwaiter().GetResult();
-                _orders_created.Add(1);
+                OrderServiceInstrumented._orders_created.Add(1);
                 return default;
             }
             catch (Exception _ex)

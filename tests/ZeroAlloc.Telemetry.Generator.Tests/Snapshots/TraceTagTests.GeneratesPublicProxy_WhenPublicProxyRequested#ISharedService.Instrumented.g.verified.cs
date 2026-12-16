@@ -18,12 +18,12 @@ public sealed class SharedServiceInstrumented : ISharedService
     public global::System.Threading.Tasks.ValueTask RunAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (SharedServiceInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("shared.run");
+                _activity = SharedServiceInstrumented._activitySource.StartActivity("shared.run");
             }
             catch (Exception _ex)
             {
@@ -45,7 +45,7 @@ public sealed class SharedServiceInstrumented : ISharedService
         {
             try
             {
-                return _inner.RunAsync(ct);
+                return this._inner.RunAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -56,7 +56,7 @@ public sealed class SharedServiceInstrumented : ISharedService
         global::System.Threading.Tasks.ValueTask _pending;
         try
         {
-            _pending = _inner.RunAsync(ct);
+            _pending = this._inner.RunAsync(ct);
         }
         catch (Exception _ex)
         {

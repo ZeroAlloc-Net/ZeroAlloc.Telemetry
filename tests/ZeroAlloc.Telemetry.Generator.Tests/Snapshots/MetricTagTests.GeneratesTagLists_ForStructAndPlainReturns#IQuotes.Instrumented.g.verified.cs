@@ -19,11 +19,11 @@ internal sealed class QuotesInstrumented : IQuotes
 
     public global::System.Threading.Tasks.ValueTask<global::Quote> QuoteAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_quote_cost.Enabled)
+        if (!QuotesInstrumented._quote_cost.Enabled)
         {
             try
             {
-                return _inner.QuoteAsync(ct);
+                return this._inner.QuoteAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -34,7 +34,7 @@ internal sealed class QuotesInstrumented : IQuotes
         global::System.Threading.Tasks.ValueTask<global::Quote> _pending;
         try
         {
-            _pending = _inner.QuoteAsync(ct);
+            _pending = this._inner.QuoteAsync(ct);
         }
         catch (Exception _ex)
         {
@@ -52,13 +52,13 @@ internal sealed class QuotesInstrumented : IQuotes
         try
         {
             var _result = await _pending.ConfigureAwait(false);
-            if (_quote_cost.Enabled && _result.Priced)
+            if (QuotesInstrumented._quote_cost.Enabled && _result.Priced)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("quote.region", _result.Region);
                 if (_result.Priced && _result.Currency is { } _metricTag0_1)
                     _metricTags0.Add("quote.currency", _metricTag0_1);
-                _quote_cost.Record((double)_result.Cost, in _metricTags0);
+                QuotesInstrumented._quote_cost.Record((double)_result.Cost, in _metricTags0);
             }
             return _result;
         }
@@ -75,13 +75,13 @@ internal sealed class QuotesInstrumented : IQuotes
             try
             {
                 var _result = _pending.GetAwaiter().GetResult();
-                if (_quote_cost.Enabled && _result.Priced)
+                if (QuotesInstrumented._quote_cost.Enabled && _result.Priced)
                 {
                     var _metricTags0 = new TagList();
                     _metricTags0.Add("quote.region", _result.Region);
                     if (_result.Priced && _result.Currency is { } _metricTag0_1)
                         _metricTags0.Add("quote.currency", _metricTag0_1);
-                    _quote_cost.Record((double)_result.Cost, in _metricTags0);
+                    QuotesInstrumented._quote_cost.Record((double)_result.Cost, in _metricTags0);
                 }
                 return new(_result);
             }
@@ -105,21 +105,21 @@ internal sealed class QuotesInstrumented : IQuotes
 
     public string Status()
     {
-        if (!_status_calls.Enabled)
+        if (!QuotesInstrumented._status_calls.Enabled)
         {
-            return _inner.Status();
+            return this._inner.Status();
         }
 
         try
         {
-            var _result = _inner.Status();
+            var _result = this._inner.Status();
             var _tagged = _result;
-            if (_status_calls.Enabled)
+            if (QuotesInstrumented._status_calls.Enabled)
             {
                 var _metricTags0 = new TagList();
                 if (_tagged is { } _metricTag0_0)
                     _metricTags0.Add("status", _metricTag0_0);
-                _status_calls.Add(1, in _metricTags0);
+                QuotesInstrumented._status_calls.Add(1, in _metricTags0);
             }
             return _result;
         }

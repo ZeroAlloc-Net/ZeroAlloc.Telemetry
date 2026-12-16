@@ -18,12 +18,12 @@ internal sealed class ChatInstrumented : IChat
     public global::System.Threading.Tasks.ValueTask<global::ChatResult> ChatAsync(string operation, string model, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (ChatInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("ChatAsync", ActivityKind.Client, default(ActivityContext), _startTags_ChatAsync_0(operation, model, ct));
+                _activity = ChatInstrumented._activitySource.StartActivity("ChatAsync", ActivityKind.Client, default(ActivityContext), _startTags_ChatAsync_0(operation, model, ct));
                 if (_activity is not null)
                 {
                     _activity.DisplayName = string.Create(global::System.Globalization.CultureInfo.InvariantCulture, $"{operation}{" "}{model}");
@@ -49,7 +49,7 @@ internal sealed class ChatInstrumented : IChat
         {
             try
             {
-                return _inner.ChatAsync(operation, model, ct);
+                return this._inner.ChatAsync(operation, model, ct);
             }
             catch (Exception _ex)
             {
@@ -60,7 +60,7 @@ internal sealed class ChatInstrumented : IChat
         global::System.Threading.Tasks.ValueTask<global::ChatResult> _pending;
         try
         {
-            _pending = _inner.ChatAsync(operation, model, ct);
+            _pending = this._inner.ChatAsync(operation, model, ct);
         }
         catch (Exception _ex)
         {

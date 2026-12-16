@@ -64,14 +64,14 @@ public class MetricConventionsTests
         run.GeneratorDiagnostics.Should().BeEmpty();
         run.Errors.Should().BeEmpty();
         var proxy = Proxy(run, "IOps");
-        proxy.Should().Contain("if (!_op_calls.Enabled && !_op_duration.Enabled)");
-        proxy.Should().Contain("var _sw = _op_duration.Enabled ? Stopwatch.GetTimestamp() : 0;");
+        proxy.Should().Contain("if (!OpsInstrumented._op_calls.Enabled && !OpsInstrumented._op_duration.Enabled)");
+        proxy.Should().Contain("var _sw = OpsInstrumented._op_duration.Enabled ? Stopwatch.GetTimestamp() : 0;");
         proxy.Should().Contain("if (_sw != 0)");
         proxy.Should().NotContain("var _sw = Stopwatch.GetTimestamp();");
         // The elapsed time is computed only inside the guard, on both paths.
         CountOccurrences(proxy, "Stopwatch.GetElapsedTime(_sw)").Should().Be(2);
         CountOccurrences(proxy, "if (_sw != 0)").Should().Be(1);
-        CountOccurrences(proxy, "if (_sw != 0 && _op_duration.Enabled)").Should().Be(1);
+        CountOccurrences(proxy, "if (_sw != 0 && OpsInstrumented._op_duration.Enabled)").Should().Be(1);
     }
 
     [Fact]
@@ -267,14 +267,14 @@ public class MetricConventionsTests
         catchBlock.Should().Contain("_metricTags3.Add(\"gen_ai.request.model\"");
         catchBlock.Should().Contain("_metricTags3.Add(\"error.type\", _ex.GetType().FullName);");
         catchBlock.Should().NotContain("gen_ai.response.model");
-        catchBlock.Should().Contain("_gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags3);");
+        catchBlock.Should().Contain("ChatInstrumented._gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags3);");
 
         // The caller's cancellation, caught before it, records the same tags without error.type (#233).
         var start = section.LastIndexOf(cancellation, StringComparison.Ordinal);
         var cancelBlock = section[start..section.LastIndexOf("catch (Exception _ex)", StringComparison.Ordinal)];
         cancelBlock.Should().Contain("_metricTags2.Add(\"gen_ai.operation.name\", \"chat\");");
         cancelBlock.Should().NotContain("error.type");
-        cancelBlock.Should().Contain("_gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags2);");
+        cancelBlock.Should().Contain("ChatInstrumented._gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags2);");
     }
 
     /// <summary>The whole GenAI client shape, as one snapshot.</summary>
@@ -349,16 +349,16 @@ public class MetricConventionsTests
         run.Errors.Should().BeEmpty();
         run.Warnings.Should().BeEmpty();
         var proxy = Proxy(run, "IOps");
-        proxy.Should().Contain("if (_metric_span.Enabled)");
-        proxy.Should().Contain("_recordEach(_metric_span, _result.Span);");
-        proxy.Should().Contain("_recordEach(_memory, _result.Memory.Span);");
-        proxy.Should().Contain("if (_maybe.Enabled && _result.MaybeMemory is { } _read3)");
-        proxy.Should().Contain("_recordEach(_maybe, _read3.Span);");
-        proxy.Should().Contain("if (_list.Enabled && _result.List is { } _read5)");
+        proxy.Should().Contain("if (OpsInstrumented._metric_span.Enabled)");
+        proxy.Should().Contain("_recordEach(OpsInstrumented._metric_span, _result.Span);");
+        proxy.Should().Contain("_recordEach(OpsInstrumented._memory, _result.Memory.Span);");
+        proxy.Should().Contain("if (OpsInstrumented._maybe.Enabled && _result.MaybeMemory is { } _read3)");
+        proxy.Should().Contain("_recordEach(OpsInstrumented._maybe, _read3.Span);");
+        proxy.Should().Contain("if (OpsInstrumented._list.Enabled && _result.List is { } _read5)");
         proxy.Should().Contain("foreach (var _each5 in _read5)");
         proxy.Should().Contain("if (_each5 is { } _eachValue5)");
-        proxy.Should().Contain("_immutable.Record((double)_each6);");
-        proxy.Should().Contain("_recordEach(_sync, _result.Span, in _metricTags0);");
+        proxy.Should().Contain("OpsInstrumented._immutable.Record((double)_each6);");
+        proxy.Should().Contain("_recordEach(OpsInstrumented._sync, _result.Span, in _metricTags0);");
     }
 
     [Fact]

@@ -21,12 +21,12 @@ internal sealed class ChatInstrumented : IChat
     public global::System.Threading.Tasks.Task<global::Result<global::TokenUsage, global::LlmError>> CompleteAsync(string prompt, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (ChatInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("llm.complete");
+                _activity = ChatInstrumented._activitySource.StartActivity("llm.complete");
             }
             catch (Exception _ex)
             {
@@ -44,11 +44,11 @@ internal sealed class ChatInstrumented : IChat
             }
         }
 
-        if (_activity is null && !_llm_tokens_input.Enabled && !_llm_tokens_output.Enabled && !_llm_cost.Enabled)
+        if (_activity is null && !ChatInstrumented._llm_tokens_input.Enabled && !ChatInstrumented._llm_tokens_output.Enabled && !ChatInstrumented._llm_cost.Enabled)
         {
             try
             {
-                return _inner.CompleteAsync(prompt, ct);
+                return this._inner.CompleteAsync(prompt, ct);
             }
             catch (Exception _ex)
             {
@@ -59,7 +59,7 @@ internal sealed class ChatInstrumented : IChat
         global::System.Threading.Tasks.Task<global::Result<global::TokenUsage, global::LlmError>> _pending;
         try
         {
-            _pending = _inner.CompleteAsync(prompt, ct);
+            _pending = this._inner.CompleteAsync(prompt, ct);
         }
         catch (Exception _ex)
         {
@@ -88,11 +88,11 @@ internal sealed class ChatInstrumented : IChat
             if (_tagged?.IsSuccess == true)
                 _activity?.SetTag("gen_ai.usage.input_tokens", _tagged?.Value?.Input);
             if (_tagged?.IsSuccess == true && _tagged?.Value?.Input is { } _read0)
-                _llm_tokens_input.Add(_read0);
+                ChatInstrumented._llm_tokens_input.Add(_read0);
             if (_tagged?.IsSuccess == true && _tagged?.Value?.Output is { } _read1)
-                _llm_tokens_output.Add(_read1);
+                ChatInstrumented._llm_tokens_output.Add(_read1);
             if (_tagged?.IsSuccess == true && _tagged?.Value?.Cost is { } _read2)
-                _llm_cost.Record((double)_read2);
+                ChatInstrumented._llm_cost.Record((double)_read2);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -120,11 +120,11 @@ internal sealed class ChatInstrumented : IChat
                 if (_tagged?.IsSuccess == true)
                     _activity?.SetTag("gen_ai.usage.input_tokens", _tagged?.Value?.Input);
                 if (_tagged?.IsSuccess == true && _tagged?.Value?.Input is { } _read0)
-                    _llm_tokens_input.Add(_read0);
+                    ChatInstrumented._llm_tokens_input.Add(_read0);
                 if (_tagged?.IsSuccess == true && _tagged?.Value?.Output is { } _read1)
-                    _llm_tokens_output.Add(_read1);
+                    ChatInstrumented._llm_tokens_output.Add(_read1);
                 if (_tagged?.IsSuccess == true && _tagged?.Value?.Cost is { } _read2)
-                    _llm_cost.Record((double)_read2);
+                    ChatInstrumented._llm_cost.Record((double)_read2);
                 return _pending;
             }
             catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)

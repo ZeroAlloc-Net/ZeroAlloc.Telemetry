@@ -63,7 +63,7 @@ internal sealed record MethodModel(
     TraceOptions? Trace = null,
     bool ConfigureAwait = false,
     string RefReturn = "",
-    string Receiver = "_inner",
+    string Receiver = "this._inner",
     AwaitableKind Awaitable = AwaitableKind.Other
 )
 {

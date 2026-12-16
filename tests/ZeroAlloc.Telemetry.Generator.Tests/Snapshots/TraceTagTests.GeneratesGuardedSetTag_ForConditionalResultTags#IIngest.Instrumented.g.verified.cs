@@ -18,12 +18,12 @@ internal sealed class IngestInstrumented : IIngest
     public global::System.Threading.Tasks.Task<global::Result<global::System.Collections.Generic.IReadOnlyList<global::Chunk>, global::RagError>> ChunkAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (IngestInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("ingest.chunk");
+                _activity = IngestInstrumented._activitySource.StartActivity("ingest.chunk");
             }
             catch (Exception _ex)
             {
@@ -45,7 +45,7 @@ internal sealed class IngestInstrumented : IIngest
         {
             try
             {
-                return _inner.ChunkAsync(ct);
+                return this._inner.ChunkAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -56,7 +56,7 @@ internal sealed class IngestInstrumented : IIngest
         global::System.Threading.Tasks.Task<global::Result<global::System.Collections.Generic.IReadOnlyList<global::Chunk>, global::RagError>> _pending;
         try
         {
-            _pending = _inner.ChunkAsync(ct);
+            _pending = this._inner.ChunkAsync(ct);
         }
         catch (Exception _ex)
         {

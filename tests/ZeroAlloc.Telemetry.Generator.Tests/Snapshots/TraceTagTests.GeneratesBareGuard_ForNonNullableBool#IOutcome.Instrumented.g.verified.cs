@@ -18,12 +18,12 @@ internal sealed class OutcomeInstrumented : IOutcome
     public global::System.Threading.Tasks.ValueTask<global::Outcome> RunAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (OutcomeInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("outcome.run");
+                _activity = OutcomeInstrumented._activitySource.StartActivity("outcome.run");
             }
             catch (Exception _ex)
             {
@@ -45,7 +45,7 @@ internal sealed class OutcomeInstrumented : IOutcome
         {
             try
             {
-                return _inner.RunAsync(ct);
+                return this._inner.RunAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -56,7 +56,7 @@ internal sealed class OutcomeInstrumented : IOutcome
         global::System.Threading.Tasks.ValueTask<global::Outcome> _pending;
         try
         {
-            _pending = _inner.RunAsync(ct);
+            _pending = this._inner.RunAsync(ct);
         }
         catch (Exception _ex)
         {

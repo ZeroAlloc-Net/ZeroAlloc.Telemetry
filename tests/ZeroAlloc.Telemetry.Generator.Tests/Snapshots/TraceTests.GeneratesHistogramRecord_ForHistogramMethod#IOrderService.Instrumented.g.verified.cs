@@ -18,11 +18,11 @@ internal sealed class OrderServiceInstrumented : IOrderService
 
     public global::System.Threading.Tasks.ValueTask<string> GetOrderAsync(string orderId, global::System.Threading.CancellationToken ct)
     {
-        if (!_order_duration_ms.Enabled)
+        if (!OrderServiceInstrumented._order_duration_ms.Enabled)
         {
             try
             {
-                return _inner.GetOrderAsync(orderId, ct);
+                return this._inner.GetOrderAsync(orderId, ct);
             }
             catch (Exception _ex)
             {
@@ -30,11 +30,11 @@ internal sealed class OrderServiceInstrumented : IOrderService
             }
         }
 
-        var _sw = _order_duration_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
+        var _sw = OrderServiceInstrumented._order_duration_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
         global::System.Threading.Tasks.ValueTask<string> _pending;
         try
         {
-            _pending = _inner.GetOrderAsync(orderId, ct);
+            _pending = this._inner.GetOrderAsync(orderId, ct);
         }
         catch (Exception _ex)
         {
@@ -53,22 +53,22 @@ internal sealed class OrderServiceInstrumented : IOrderService
         {
             var _result = await _pending.ConfigureAwait(false);
             if (_sw != 0)
-                _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             if (_sw != 0)
-                _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             throw;
         }
         catch (Exception _ex)
         {
-            if (_sw != 0 && _order_duration_ms.Enabled)
+            if (_sw != 0 && OrderServiceInstrumented._order_duration_ms.Enabled)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
             }
             throw;
         }
@@ -82,22 +82,22 @@ internal sealed class OrderServiceInstrumented : IOrderService
             {
                 var _result = _pending.GetAwaiter().GetResult();
                 if (_sw != 0)
-                    _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                    OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
                 return new(_result);
             }
             catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
             {
                 if (_sw != 0)
-                    _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                    OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
                 return _fault_GetOrderAsync_0(_oce);
             }
             catch (Exception _ex)
             {
-                if (_sw != 0 && _order_duration_ms.Enabled)
+                if (_sw != 0 && OrderServiceInstrumented._order_duration_ms.Enabled)
                 {
                     var _metricTags0 = new TagList();
                     _metricTags0.Add("error.type", _ex.GetType().FullName);
-                    _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                    OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
                 }
                 return _fault_GetOrderAsync_0(_ex);
             }

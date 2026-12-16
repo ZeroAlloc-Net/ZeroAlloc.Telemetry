@@ -26,12 +26,12 @@ internal sealed class StoreInstrumented : IStore
     public global::System.Threading.Tasks.Task SaveAsync()
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (StoreInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity(_spanName_SaveAsync_0);
+                _activity = StoreInstrumented._activitySource.StartActivity(this._spanName_SaveAsync_0);
             }
             catch (Exception _ex)
             {
@@ -53,7 +53,7 @@ internal sealed class StoreInstrumented : IStore
         {
             try
             {
-                return _inner.SaveAsync();
+                return this._inner.SaveAsync();
             }
             catch (Exception _ex)
             {
@@ -64,7 +64,7 @@ internal sealed class StoreInstrumented : IStore
         global::System.Threading.Tasks.Task _pending;
         try
         {
-            _pending = _inner.SaveAsync();
+            _pending = this._inner.SaveAsync();
         }
         catch (Exception _ex)
         {

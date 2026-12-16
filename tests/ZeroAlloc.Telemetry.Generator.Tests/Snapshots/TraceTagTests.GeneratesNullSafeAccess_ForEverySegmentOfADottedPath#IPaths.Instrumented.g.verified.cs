@@ -18,12 +18,12 @@ internal sealed class PathsInstrumented : IPaths
     public global::System.Threading.Tasks.Task<global::Outer> DeepAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (PathsInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("paths.deep");
+                _activity = PathsInstrumented._activitySource.StartActivity("paths.deep");
             }
             catch (Exception _ex)
             {
@@ -45,7 +45,7 @@ internal sealed class PathsInstrumented : IPaths
         {
             try
             {
-                return _inner.DeepAsync(ct);
+                return this._inner.DeepAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -56,7 +56,7 @@ internal sealed class PathsInstrumented : IPaths
         global::System.Threading.Tasks.Task<global::Outer> _pending;
         try
         {
-            _pending = _inner.DeepAsync(ct);
+            _pending = this._inner.DeepAsync(ct);
         }
         catch (Exception _ex)
         {
@@ -141,12 +141,12 @@ internal sealed class PathsInstrumented : IPaths
     public global::System.Threading.Tasks.Task<global::Outer> ValueAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (PathsInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("paths.value");
+                _activity = PathsInstrumented._activitySource.StartActivity("paths.value");
             }
             catch (Exception _ex)
             {
@@ -168,7 +168,7 @@ internal sealed class PathsInstrumented : IPaths
         {
             try
             {
-                return _inner.ValueAsync(ct);
+                return this._inner.ValueAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -179,7 +179,7 @@ internal sealed class PathsInstrumented : IPaths
         global::System.Threading.Tasks.Task<global::Outer> _pending;
         try
         {
-            _pending = _inner.ValueAsync(ct);
+            _pending = this._inner.ValueAsync(ct);
         }
         catch (Exception _ex)
         {

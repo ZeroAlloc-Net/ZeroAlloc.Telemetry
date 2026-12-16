@@ -18,12 +18,12 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
     public global::System.Threading.Tasks.Task<global::OrderRow?> GetByIdAsync(int id, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (OrderRepositoryInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("orders.get_by_id");
+                _activity = OrderRepositoryInstrumented._activitySource.StartActivity("orders.get_by_id");
             }
             catch (Exception _ex)
             {
@@ -45,7 +45,7 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
         {
             try
             {
-                return _inner.GetByIdAsync(id, ct);
+                return this._inner.GetByIdAsync(id, ct);
             }
             catch (Exception _ex)
             {
@@ -56,7 +56,7 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
         global::System.Threading.Tasks.Task<global::OrderRow?> _pending;
         try
         {
-            _pending = _inner.GetByIdAsync(id, ct);
+            _pending = this._inner.GetByIdAsync(id, ct);
         }
         catch (Exception _ex)
         {
@@ -137,12 +137,12 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
     public global::System.Threading.Tasks.Task<global::OrderRow> FindAsync(string? filter, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (OrderRepositoryInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("orders.find");
+                _activity = OrderRepositoryInstrumented._activitySource.StartActivity("orders.find");
             }
             catch (Exception _ex)
             {
@@ -164,7 +164,7 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
         {
             try
             {
-                return _inner.FindAsync(filter, ct);
+                return this._inner.FindAsync(filter, ct);
             }
             catch (Exception _ex)
             {
@@ -175,7 +175,7 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
         global::System.Threading.Tasks.Task<global::OrderRow> _pending;
         try
         {
-            _pending = _inner.FindAsync(filter, ct);
+            _pending = this._inner.FindAsync(filter, ct);
         }
         catch (Exception _ex)
         {
@@ -256,12 +256,12 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
     public global::System.Threading.Tasks.Task<global::OrderRow?> SearchAsync(string? term, string tenant, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (OrderRepositoryInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("orders.search");
+                _activity = OrderRepositoryInstrumented._activitySource.StartActivity("orders.search");
             }
             catch (Exception _ex)
             {
@@ -283,7 +283,7 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
         {
             try
             {
-                return _inner.SearchAsync(term, tenant, ct);
+                return this._inner.SearchAsync(term, tenant, ct);
             }
             catch (Exception _ex)
             {
@@ -294,7 +294,7 @@ internal sealed class OrderRepositoryInstrumented : IOrderRepository
         global::System.Threading.Tasks.Task<global::OrderRow?> _pending;
         try
         {
-            _pending = _inner.SearchAsync(term, tenant, ct);
+            _pending = this._inner.SearchAsync(term, tenant, ct);
         }
         catch (Exception _ex)
         {

@@ -20,11 +20,11 @@ internal sealed class ChatInstrumented : IChat
 
     public global::System.Threading.Tasks.ValueTask<global::Reply> CompleteAsync(string model, global::System.Threading.CancellationToken ct)
     {
-        if (!_gen_ai_client_operation_duration.Enabled && !_gen_ai_latency.Enabled && !_gen_ai_score.Enabled)
+        if (!ChatInstrumented._gen_ai_client_operation_duration.Enabled && !ChatInstrumented._gen_ai_latency.Enabled && !ChatInstrumented._gen_ai_score.Enabled)
         {
             try
             {
-                return _inner.CompleteAsync(model, ct);
+                return this._inner.CompleteAsync(model, ct);
             }
             catch (Exception _ex)
             {
@@ -32,11 +32,11 @@ internal sealed class ChatInstrumented : IChat
             }
         }
 
-        var _sw = _gen_ai_client_operation_duration.Enabled ? Stopwatch.GetTimestamp() : 0;
+        var _sw = ChatInstrumented._gen_ai_client_operation_duration.Enabled ? Stopwatch.GetTimestamp() : 0;
         global::System.Threading.Tasks.ValueTask<global::Reply> _pending;
         try
         {
-            _pending = _inner.CompleteAsync(model, ct);
+            _pending = this._inner.CompleteAsync(model, ct);
         }
         catch (Exception _ex)
         {
@@ -54,55 +54,55 @@ internal sealed class ChatInstrumented : IChat
         try
         {
             var _result = await _pending.ConfigureAwait(false);
-            if (_gen_ai_latency.Enabled)
+            if (ChatInstrumented._gen_ai_latency.Enabled)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("gen_ai.operation.name", "chat");
                 if (model is { } _metricTag0_1)
                     _metricTags0.Add("gen_ai.request.model", _metricTag0_1);
-                _recordEach(_gen_ai_latency, _result.Usage.Latencies.Span, in _metricTags0);
+                _recordEach(ChatInstrumented._gen_ai_latency, _result.Usage.Latencies.Span, in _metricTags0);
             }
-            if (_gen_ai_score.Enabled && _result.Usage.Scores is { } _read1)
+            if (ChatInstrumented._gen_ai_score.Enabled && _result.Usage.Scores is { } _read1)
             {
                 var _metricTags1 = new TagList();
                 _metricTags1.Add("gen_ai.operation.name", "chat");
                 if (model is { } _metricTag1_1)
                     _metricTags1.Add("gen_ai.request.model", _metricTag1_1);
                 foreach (var _each1 in _read1)
-                    _gen_ai_score.Record(_each1, in _metricTags1);
+                    ChatInstrumented._gen_ai_score.Record(_each1, in _metricTags1);
             }
-            if (_sw != 0 && _gen_ai_client_operation_duration.Enabled)
+            if (_sw != 0 && ChatInstrumented._gen_ai_client_operation_duration.Enabled)
             {
                 var _metricTags2 = new TagList();
                 _metricTags2.Add("gen_ai.operation.name", "chat");
                 if (model is { } _metricTag2_1)
                     _metricTags2.Add("gen_ai.request.model", _metricTag2_1);
-                _gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags2);
+                ChatInstrumented._gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags2);
             }
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            if (_sw != 0 && _gen_ai_client_operation_duration.Enabled)
+            if (_sw != 0 && ChatInstrumented._gen_ai_client_operation_duration.Enabled)
             {
                 var _metricTags3 = new TagList();
                 _metricTags3.Add("gen_ai.operation.name", "chat");
                 if (model is { } _metricTag3_1)
                     _metricTags3.Add("gen_ai.request.model", _metricTag3_1);
-                _gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags3);
+                ChatInstrumented._gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags3);
             }
             throw;
         }
         catch (Exception _ex)
         {
-            if (_sw != 0 && _gen_ai_client_operation_duration.Enabled)
+            if (_sw != 0 && ChatInstrumented._gen_ai_client_operation_duration.Enabled)
             {
                 var _metricTags4 = new TagList();
                 _metricTags4.Add("gen_ai.operation.name", "chat");
                 if (model is { } _metricTag4_1)
                     _metricTags4.Add("gen_ai.request.model", _metricTag4_1);
                 _metricTags4.Add("error.type", _ex.GetType().FullName);
-                _gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags4);
+                ChatInstrumented._gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags4);
             }
             throw;
         }
@@ -115,55 +115,55 @@ internal sealed class ChatInstrumented : IChat
             try
             {
                 var _result = _pending.GetAwaiter().GetResult();
-                if (_gen_ai_latency.Enabled)
+                if (ChatInstrumented._gen_ai_latency.Enabled)
                 {
                     var _metricTags0 = new TagList();
                     _metricTags0.Add("gen_ai.operation.name", "chat");
                     if (model is { } _metricTag0_1)
                         _metricTags0.Add("gen_ai.request.model", _metricTag0_1);
-                    _recordEach(_gen_ai_latency, _result.Usage.Latencies.Span, in _metricTags0);
+                    _recordEach(ChatInstrumented._gen_ai_latency, _result.Usage.Latencies.Span, in _metricTags0);
                 }
-                if (_gen_ai_score.Enabled && _result.Usage.Scores is { } _read1)
+                if (ChatInstrumented._gen_ai_score.Enabled && _result.Usage.Scores is { } _read1)
                 {
                     var _metricTags1 = new TagList();
                     _metricTags1.Add("gen_ai.operation.name", "chat");
                     if (model is { } _metricTag1_1)
                         _metricTags1.Add("gen_ai.request.model", _metricTag1_1);
                     foreach (var _each1 in _read1)
-                        _gen_ai_score.Record(_each1, in _metricTags1);
+                        ChatInstrumented._gen_ai_score.Record(_each1, in _metricTags1);
                 }
-                if (_sw != 0 && _gen_ai_client_operation_duration.Enabled)
+                if (_sw != 0 && ChatInstrumented._gen_ai_client_operation_duration.Enabled)
                 {
                     var _metricTags2 = new TagList();
                     _metricTags2.Add("gen_ai.operation.name", "chat");
                     if (model is { } _metricTag2_1)
                         _metricTags2.Add("gen_ai.request.model", _metricTag2_1);
-                    _gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags2);
+                    ChatInstrumented._gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags2);
                 }
                 return new(_result);
             }
             catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
             {
-                if (_sw != 0 && _gen_ai_client_operation_duration.Enabled)
+                if (_sw != 0 && ChatInstrumented._gen_ai_client_operation_duration.Enabled)
                 {
                     var _metricTags3 = new TagList();
                     _metricTags3.Add("gen_ai.operation.name", "chat");
                     if (model is { } _metricTag3_1)
                         _metricTags3.Add("gen_ai.request.model", _metricTag3_1);
-                    _gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags3);
+                    ChatInstrumented._gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags3);
                 }
                 return _fault_CompleteAsync_0(_oce);
             }
             catch (Exception _ex)
             {
-                if (_sw != 0 && _gen_ai_client_operation_duration.Enabled)
+                if (_sw != 0 && ChatInstrumented._gen_ai_client_operation_duration.Enabled)
                 {
                     var _metricTags4 = new TagList();
                     _metricTags4.Add("gen_ai.operation.name", "chat");
                     if (model is { } _metricTag4_1)
                         _metricTags4.Add("gen_ai.request.model", _metricTag4_1);
                     _metricTags4.Add("error.type", _ex.GetType().FullName);
-                    _gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags4);
+                    ChatInstrumented._gen_ai_client_operation_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalSeconds, in _metricTags4);
                 }
                 return _fault_CompleteAsync_0(_ex);
             }

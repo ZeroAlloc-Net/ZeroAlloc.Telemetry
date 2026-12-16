@@ -73,6 +73,35 @@ public class GeneratedNameCollisionTests
         }
         """;
 
+    // Parameters named like the proxy's fields: the wrapped instance, the meter, the activity
+    // source, a metric's field and a resolved span name field. Ran as ShadowedFieldTests in
+    // ZeroAlloc.Telemetry.Generated.Tests, which also checks what the proxy does.
+    private const string FieldSource = """
+        using ZeroAlloc.Telemetry;
+        using System.Threading;
+        using System.Threading.Tasks;
+
+        [Instrument("MyApp.Fields")]
+        public interface IFieldNames
+        {
+            [Trace("fields.run")]
+            [Histogram("shadow")]
+            Task<int> RunAsync(string _inner, int _meter, long _activitySource, int _shadow, CancellationToken ct);
+
+            [Trace("{type}.named")]
+            [Count("shadow.count")]
+            ValueTask<int> NamedAsync(int _spanName_NamedAsync_1, int _shadow_count);
+
+            [Trace("fields.sync")]
+            [Count("shadow.sync")]
+            int Sync(string _inner, long _activitySource, int _shadow_sync);
+
+            [Trace("fields.split")]
+            [Count("shadow.split")]
+            Task SplitAsync(string _inner, int _shadow_split, out int shard);
+        }
+        """;
+
     // Metric names whose fields would be named like a generated local or method. The first method
     // of the interface is RunAsync, so its completed path is _done_RunAsync_0.
     private const string MetricSource = """
@@ -112,6 +141,10 @@ public class GeneratedNameCollisionTests
     [Fact]
     public void ParametersNamedLikeOlderGeneratedLocals_Compile()
         => AssertCompiles(OlderNamesSource);
+
+    [Fact]
+    public void ParametersNamedLikeProxyFields_Compile()
+        => AssertCompiles(FieldSource);
 
     [Fact]
     public void MetricNamesThatSanitizeToGeneratedNames_Compile()

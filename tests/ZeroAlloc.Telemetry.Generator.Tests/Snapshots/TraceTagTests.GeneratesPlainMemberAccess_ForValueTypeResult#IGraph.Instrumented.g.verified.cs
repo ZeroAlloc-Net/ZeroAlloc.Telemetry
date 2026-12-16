@@ -18,12 +18,12 @@ internal sealed class GraphInstrumented : IGraph
     public global::System.Threading.Tasks.Task<global::System.ReadOnlyMemory<byte>> ClusterAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (GraphInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("graph.cluster");
+                _activity = GraphInstrumented._activitySource.StartActivity("graph.cluster");
             }
             catch (Exception _ex)
             {
@@ -45,7 +45,7 @@ internal sealed class GraphInstrumented : IGraph
         {
             try
             {
-                return _inner.ClusterAsync(ct);
+                return this._inner.ClusterAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -56,7 +56,7 @@ internal sealed class GraphInstrumented : IGraph
         global::System.Threading.Tasks.Task<global::System.ReadOnlyMemory<byte>> _pending;
         try
         {
-            _pending = _inner.ClusterAsync(ct);
+            _pending = this._inner.ClusterAsync(ct);
         }
         catch (Exception _ex)
         {
@@ -139,12 +139,12 @@ internal sealed class GraphInstrumented : IGraph
     public global::System.Threading.Tasks.Task<int?> CountAsync(global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (GraphInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("graph.count");
+                _activity = GraphInstrumented._activitySource.StartActivity("graph.count");
             }
             catch (Exception _ex)
             {
@@ -166,7 +166,7 @@ internal sealed class GraphInstrumented : IGraph
         {
             try
             {
-                return _inner.CountAsync(ct);
+                return this._inner.CountAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -177,7 +177,7 @@ internal sealed class GraphInstrumented : IGraph
         global::System.Threading.Tasks.Task<int?> _pending;
         try
         {
-            _pending = _inner.CountAsync(ct);
+            _pending = this._inner.CountAsync(ct);
         }
         catch (Exception _ex)
         {

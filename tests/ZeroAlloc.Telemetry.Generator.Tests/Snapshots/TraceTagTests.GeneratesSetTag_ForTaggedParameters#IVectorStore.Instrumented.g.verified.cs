@@ -18,12 +18,12 @@ internal sealed class VectorStoreInstrumented : IVectorStore
     public global::System.Threading.Tasks.Task<global::System.Collections.Generic.IReadOnlyList<string>> SearchAsync(string collection, int topK, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (VectorStoreInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("vectorstore.search");
+                _activity = VectorStoreInstrumented._activitySource.StartActivity("vectorstore.search");
                 _activity?.SetTag("vectorstore.collection", collection);
                 _activity?.SetTag("top.k", topK);
             }
@@ -47,7 +47,7 @@ internal sealed class VectorStoreInstrumented : IVectorStore
         {
             try
             {
-                return _inner.SearchAsync(collection, topK, ct);
+                return this._inner.SearchAsync(collection, topK, ct);
             }
             catch (Exception _ex)
             {
@@ -58,7 +58,7 @@ internal sealed class VectorStoreInstrumented : IVectorStore
         global::System.Threading.Tasks.Task<global::System.Collections.Generic.IReadOnlyList<string>> _pending;
         try
         {
-            _pending = _inner.SearchAsync(collection, topK, ct);
+            _pending = this._inner.SearchAsync(collection, topK, ct);
         }
         catch (Exception _ex)
         {

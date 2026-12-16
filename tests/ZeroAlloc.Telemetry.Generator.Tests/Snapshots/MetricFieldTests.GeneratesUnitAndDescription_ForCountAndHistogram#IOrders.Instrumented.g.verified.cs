@@ -19,11 +19,11 @@ internal sealed class OrdersInstrumented : IOrders
 
     public global::System.Threading.Tasks.Task<int> CreateAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_orders_created.Enabled && !_order_create_ms.Enabled)
+        if (!OrdersInstrumented._orders_created.Enabled && !OrdersInstrumented._order_create_ms.Enabled)
         {
             try
             {
-                return _inner.CreateAsync(ct);
+                return this._inner.CreateAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -31,11 +31,11 @@ internal sealed class OrdersInstrumented : IOrders
             }
         }
 
-        var _sw = _order_create_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
+        var _sw = OrdersInstrumented._order_create_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
         global::System.Threading.Tasks.Task<int> _pending;
         try
         {
-            _pending = _inner.CreateAsync(ct);
+            _pending = this._inner.CreateAsync(ct);
         }
         catch (Exception _ex)
         {
@@ -53,24 +53,24 @@ internal sealed class OrdersInstrumented : IOrders
         try
         {
             var _result = await _pending.ConfigureAwait(false);
-            _orders_created.Add(1);
+            OrdersInstrumented._orders_created.Add(1);
             if (_sw != 0)
-                _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             if (_sw != 0)
-                _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             throw;
         }
         catch (Exception _ex)
         {
-            if (_sw != 0 && _order_create_ms.Enabled)
+            if (_sw != 0 && OrdersInstrumented._order_create_ms.Enabled)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
             }
             throw;
         }
@@ -83,24 +83,24 @@ internal sealed class OrdersInstrumented : IOrders
             try
             {
                 var _result = _pending.GetAwaiter().GetResult();
-                _orders_created.Add(1);
+                OrdersInstrumented._orders_created.Add(1);
                 if (_sw != 0)
-                    _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                    OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
                 return _pending;
             }
             catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
             {
                 if (_sw != 0)
-                    _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                    OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
                 return _fault_CreateAsync_0(_oce);
             }
             catch (Exception _ex)
             {
-                if (_sw != 0 && _order_create_ms.Enabled)
+                if (_sw != 0 && OrdersInstrumented._order_create_ms.Enabled)
                 {
                     var _metricTags0 = new TagList();
                     _metricTags0.Add("error.type", _ex.GetType().FullName);
-                    _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                    OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
                 }
                 return _fault_CreateAsync_0(_ex);
             }
@@ -120,11 +120,11 @@ internal sealed class OrdersInstrumented : IOrders
 
     public global::System.Threading.Tasks.Task<int> CreateAgainAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_orders_created.Enabled && !_order_create_ms.Enabled)
+        if (!OrdersInstrumented._orders_created.Enabled && !OrdersInstrumented._order_create_ms.Enabled)
         {
             try
             {
-                return _inner.CreateAgainAsync(ct);
+                return this._inner.CreateAgainAsync(ct);
             }
             catch (Exception _ex)
             {
@@ -132,11 +132,11 @@ internal sealed class OrdersInstrumented : IOrders
             }
         }
 
-        var _sw = _order_create_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
+        var _sw = OrdersInstrumented._order_create_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
         global::System.Threading.Tasks.Task<int> _pending;
         try
         {
-            _pending = _inner.CreateAgainAsync(ct);
+            _pending = this._inner.CreateAgainAsync(ct);
         }
         catch (Exception _ex)
         {
@@ -154,24 +154,24 @@ internal sealed class OrdersInstrumented : IOrders
         try
         {
             var _result = await _pending.ConfigureAwait(false);
-            _orders_created.Add(1);
+            OrdersInstrumented._orders_created.Add(1);
             if (_sw != 0)
-                _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             if (_sw != 0)
-                _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             throw;
         }
         catch (Exception _ex)
         {
-            if (_sw != 0 && _order_create_ms.Enabled)
+            if (_sw != 0 && OrdersInstrumented._order_create_ms.Enabled)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
             }
             throw;
         }
@@ -184,24 +184,24 @@ internal sealed class OrdersInstrumented : IOrders
             try
             {
                 var _result = _pending.GetAwaiter().GetResult();
-                _orders_created.Add(1);
+                OrdersInstrumented._orders_created.Add(1);
                 if (_sw != 0)
-                    _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                    OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
                 return _pending;
             }
             catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
             {
                 if (_sw != 0)
-                    _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                    OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
                 return _fault_CreateAgainAsync_1(_oce);
             }
             catch (Exception _ex)
             {
-                if (_sw != 0 && _order_create_ms.Enabled)
+                if (_sw != 0 && OrdersInstrumented._order_create_ms.Enabled)
                 {
                     var _metricTags0 = new TagList();
                     _metricTags0.Add("error.type", _ex.GetType().FullName);
-                    _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                    OrdersInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
                 }
                 return _fault_CreateAgainAsync_1(_ex);
             }

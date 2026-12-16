@@ -22,12 +22,12 @@ internal sealed class ChatInstrumented : IChat
     public global::System.Threading.Tasks.Task<global::Result<global::Reply, global::LlmError>> CompleteAsync(string prompt, global::System.Threading.CancellationToken ct)
     {
         Activity? _activity = null;
-        if (_activitySource.HasListeners())
+        if (ChatInstrumented._activitySource.HasListeners())
         {
             var _caller = Activity.Current;
             try
             {
-                _activity = _activitySource.StartActivity("llm.complete");
+                _activity = ChatInstrumented._activitySource.StartActivity("llm.complete");
             }
             catch (Exception _ex)
             {
@@ -45,11 +45,11 @@ internal sealed class ChatInstrumented : IChat
             }
         }
 
-        if (_activity is null && !_llm_calls.Enabled && !_llm_duration.Enabled && !_llm_tokens_input.Enabled && !_llm_cost.Enabled)
+        if (_activity is null && !ChatInstrumented._llm_calls.Enabled && !ChatInstrumented._llm_duration.Enabled && !ChatInstrumented._llm_tokens_input.Enabled && !ChatInstrumented._llm_cost.Enabled)
         {
             try
             {
-                return _inner.CompleteAsync(prompt, ct);
+                return this._inner.CompleteAsync(prompt, ct);
             }
             catch (Exception _ex)
             {
@@ -57,11 +57,11 @@ internal sealed class ChatInstrumented : IChat
             }
         }
 
-        var _sw = _llm_duration.Enabled ? Stopwatch.GetTimestamp() : 0;
+        var _sw = ChatInstrumented._llm_duration.Enabled ? Stopwatch.GetTimestamp() : 0;
         global::System.Threading.Tasks.Task<global::Result<global::Reply, global::LlmError>> _pending;
         try
         {
-            _pending = _inner.CompleteAsync(prompt, ct);
+            _pending = this._inner.CompleteAsync(prompt, ct);
         }
         catch (Exception _ex)
         {
@@ -87,35 +87,35 @@ internal sealed class ChatInstrumented : IChat
         {
             var _result = await _pending.ConfigureAwait(false);
             var _tagged = _result;
-            if (_llm_tokens_input.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Input is { } _read0)
+            if (ChatInstrumented._llm_tokens_input.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Input is { } _read0)
             {
                 var _metricTags0 = new TagList();
                 if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag0_0)
                     _metricTags0.Add("gen_ai.response.model", _metricTag0_0);
-                _llm_tokens_input.Add(_read0, in _metricTags0);
+                ChatInstrumented._llm_tokens_input.Add(_read0, in _metricTags0);
             }
-            if (_llm_cost.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Cost is { } _read1)
+            if (ChatInstrumented._llm_cost.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Cost is { } _read1)
             {
                 var _metricTags1 = new TagList();
                 if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag1_0)
                     _metricTags1.Add("gen_ai.response.model", _metricTag1_0);
                 if (_tagged?.IsSuccess == true && _tagged?.Value?.Cached is { } _metricTag1_1)
                     _metricTags1.Add("llm.cached", _metricTag1_1);
-                _llm_cost.Record((double)_read1, in _metricTags1);
+                ChatInstrumented._llm_cost.Record((double)_read1, in _metricTags1);
             }
-            if (_llm_calls.Enabled)
+            if (ChatInstrumented._llm_calls.Enabled)
             {
                 var _metricTags2 = new TagList();
                 if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag2_0)
                     _metricTags2.Add("gen_ai.response.model", _metricTag2_0);
-                _llm_calls.Add(1, in _metricTags2);
+                ChatInstrumented._llm_calls.Add(1, in _metricTags2);
             }
-            if (_sw != 0 && _llm_duration.Enabled)
+            if (_sw != 0 && ChatInstrumented._llm_duration.Enabled)
             {
                 var _metricTags3 = new TagList();
                 if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag3_0)
                     _metricTags3.Add("gen_ai.response.model", _metricTag3_0);
-                _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags3);
+                ChatInstrumented._llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags3);
             }
             return _result;
         }
@@ -123,18 +123,18 @@ internal sealed class ChatInstrumented : IChat
         {
             _activity?.SetTag("cancelled", true);
             if (_sw != 0)
-                _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                ChatInstrumented._llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             throw;
         }
         catch (Exception _ex)
         {
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
-            if (_sw != 0 && _llm_duration.Enabled)
+            if (_sw != 0 && ChatInstrumented._llm_duration.Enabled)
             {
                 var _metricTags4 = new TagList();
                 _metricTags4.Add("error.type", _ex.GetType().FullName);
-                _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags4);
+                ChatInstrumented._llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags4);
             }
             throw;
         }
@@ -149,35 +149,35 @@ internal sealed class ChatInstrumented : IChat
             {
                 var _result = _pending.GetAwaiter().GetResult();
                 var _tagged = _result;
-                if (_llm_tokens_input.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Input is { } _read0)
+                if (ChatInstrumented._llm_tokens_input.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Input is { } _read0)
                 {
                     var _metricTags0 = new TagList();
                     if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag0_0)
                         _metricTags0.Add("gen_ai.response.model", _metricTag0_0);
-                    _llm_tokens_input.Add(_read0, in _metricTags0);
+                    ChatInstrumented._llm_tokens_input.Add(_read0, in _metricTags0);
                 }
-                if (_llm_cost.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Cost is { } _read1)
+                if (ChatInstrumented._llm_cost.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Cost is { } _read1)
                 {
                     var _metricTags1 = new TagList();
                     if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag1_0)
                         _metricTags1.Add("gen_ai.response.model", _metricTag1_0);
                     if (_tagged?.IsSuccess == true && _tagged?.Value?.Cached is { } _metricTag1_1)
                         _metricTags1.Add("llm.cached", _metricTag1_1);
-                    _llm_cost.Record((double)_read1, in _metricTags1);
+                    ChatInstrumented._llm_cost.Record((double)_read1, in _metricTags1);
                 }
-                if (_llm_calls.Enabled)
+                if (ChatInstrumented._llm_calls.Enabled)
                 {
                     var _metricTags2 = new TagList();
                     if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag2_0)
                         _metricTags2.Add("gen_ai.response.model", _metricTag2_0);
-                    _llm_calls.Add(1, in _metricTags2);
+                    ChatInstrumented._llm_calls.Add(1, in _metricTags2);
                 }
-                if (_sw != 0 && _llm_duration.Enabled)
+                if (_sw != 0 && ChatInstrumented._llm_duration.Enabled)
                 {
                     var _metricTags3 = new TagList();
                     if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag3_0)
                         _metricTags3.Add("gen_ai.response.model", _metricTag3_0);
-                    _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags3);
+                    ChatInstrumented._llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags3);
                 }
                 return _pending;
             }
@@ -185,18 +185,18 @@ internal sealed class ChatInstrumented : IChat
             {
                 _activity?.SetTag("cancelled", true);
                 if (_sw != 0)
-                    _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                    ChatInstrumented._llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
                 return _fault_CompleteAsync_0(_oce);
             }
             catch (Exception _ex)
             {
                 _activity?.SetTag("error.type", _ex.GetType().FullName);
                 _activity?.SetStatus(ActivityStatusCode.Error);
-                if (_sw != 0 && _llm_duration.Enabled)
+                if (_sw != 0 && ChatInstrumented._llm_duration.Enabled)
                 {
                     var _metricTags4 = new TagList();
                     _metricTags4.Add("error.type", _ex.GetType().FullName);
-                    _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags4);
+                    ChatInstrumented._llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags4);
                 }
                 return _fault_CompleteAsync_0(_ex);
             }
