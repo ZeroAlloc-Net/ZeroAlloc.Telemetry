@@ -17,7 +17,29 @@ internal sealed class ExtentsInstrumented : IExtents
 
     public global::System.Threading.Tasks.Task<global::Extent?> WidthAsync(global::System.Threading.CancellationToken ct)
     {
-        var _activity = _activitySource.StartActivity("extents.width");
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity("extents.width");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_WidthAsync_0(_ex);
+            }
+        }
 
         if (_activity is null)
         {
@@ -41,17 +63,20 @@ internal sealed class ExtentsInstrumented : IExtents
             _pending = _fault_WidthAsync_0(_ex);
         }
 
-        if (_activity is not null)
-            Activity.Current = _activity.Parent;
-
         if (_pending.IsCompletedSuccessfully)
             return _done_WidthAsync_0(_pending, _activity, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
 
         return _core_WidthAsync_0(_pending, _activity, ct);
     }
 
     private async global::System.Threading.Tasks.Task<global::Extent?> _core_WidthAsync_0(global::System.Threading.Tasks.Task<global::Extent?> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {
@@ -75,23 +100,33 @@ internal sealed class ExtentsInstrumented : IExtents
 
     private global::System.Threading.Tasks.Task<global::Extent?> _done_WidthAsync_0(global::System.Threading.Tasks.Task<global::Extent?> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
     {
-        using var _span = _activity;
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            var _tagged = _result;
-            _activity?.SetTag("extent.width", _tagged?.Width);
-            return _pending;
-        }
-        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
-        {
-            _activity?.SetTag("cancelled", true);
-            return _fault_WidthAsync_0(_oce);
+            using var _span = _activity;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                var _tagged = _result;
+                _activity?.SetTag("extent.width", _tagged?.Width);
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                return _fault_WidthAsync_0(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_WidthAsync_0(_ex);
+            }
         }
         catch (Exception _ex)
         {
-            _activity?.SetTag("error.type", _ex.GetType().FullName);
-            _activity?.SetStatus(ActivityStatusCode.Error);
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
             return _fault_WidthAsync_0(_ex);
         }
     }
@@ -105,7 +140,29 @@ internal sealed class ExtentsInstrumented : IExtents
 
     public global::System.Threading.Tasks.Task<bool?> FlagAsync(global::System.Threading.CancellationToken ct)
     {
-        var _activity = _activitySource.StartActivity("extents.flag");
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity("extents.flag");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_FlagAsync_1(_ex);
+            }
+        }
 
         if (_activity is null)
         {
@@ -129,17 +186,20 @@ internal sealed class ExtentsInstrumented : IExtents
             _pending = _fault_FlagAsync_1(_ex);
         }
 
-        if (_activity is not null)
-            Activity.Current = _activity.Parent;
-
         if (_pending.IsCompletedSuccessfully)
             return _done_FlagAsync_1(_pending, _activity, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
 
         return _core_FlagAsync_1(_pending, _activity, ct);
     }
 
     private async global::System.Threading.Tasks.Task<bool?> _core_FlagAsync_1(global::System.Threading.Tasks.Task<bool?> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {
@@ -164,24 +224,34 @@ internal sealed class ExtentsInstrumented : IExtents
 
     private global::System.Threading.Tasks.Task<bool?> _done_FlagAsync_1(global::System.Threading.Tasks.Task<bool?> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
     {
-        using var _span = _activity;
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            var _tagged = _result;
-            if (_tagged == true)
-                _activity?.SetTag("extent.flag", _result);
-            return _pending;
-        }
-        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
-        {
-            _activity?.SetTag("cancelled", true);
-            return _fault_FlagAsync_1(_oce);
+            using var _span = _activity;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                var _tagged = _result;
+                if (_tagged == true)
+                    _activity?.SetTag("extent.flag", _result);
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                return _fault_FlagAsync_1(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_FlagAsync_1(_ex);
+            }
         }
         catch (Exception _ex)
         {
-            _activity?.SetTag("error.type", _ex.GetType().FullName);
-            _activity?.SetStatus(ActivityStatusCode.Error);
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
             return _fault_FlagAsync_1(_ex);
         }
     }

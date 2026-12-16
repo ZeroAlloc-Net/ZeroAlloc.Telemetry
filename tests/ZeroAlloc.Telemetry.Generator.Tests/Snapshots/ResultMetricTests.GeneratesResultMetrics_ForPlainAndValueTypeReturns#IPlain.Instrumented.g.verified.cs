@@ -68,10 +68,17 @@ internal sealed class PlainInstrumented : IPlain
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            if (_result.Priced)
-                _quote_cost.Record((double)_result.Cost);
-            return new(_result);
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                if (_result.Priced)
+                    _quote_cost.Record((double)_result.Cost);
+                return new(_result);
+            }
+            catch (Exception _ex)
+            {
+                return _fault_QuoteAsync_0(_ex);
+            }
         }
         catch (Exception _ex)
         {
@@ -136,11 +143,18 @@ internal sealed class PlainInstrumented : IPlain
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            var _tagged = _result;
-            if (_tagged?.Hits is { } _read0)
-                _search_hits.Record(_read0);
-            return _pending;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                var _tagged = _result;
+                if (_tagged?.Hits is { } _read0)
+                    _search_hits.Record(_read0);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_SearchAsync_1(_ex);
+            }
         }
         catch (Exception _ex)
         {
@@ -203,9 +217,16 @@ internal sealed class PlainInstrumented : IPlain
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            _batch_items.Add(_result);
-            return _pending;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                _batch_items.Add(_result);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_BatchAsync_2(_ex);
+            }
         }
         catch (Exception _ex)
         {
@@ -270,11 +291,18 @@ internal sealed class PlainInstrumented : IPlain
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            var _tagged = _result;
-            if (_tagged is { } _read0)
-                _maybe_items.Add(_read0);
-            return _pending;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                var _tagged = _result;
+                if (_tagged is { } _read0)
+                    _maybe_items.Add(_read0);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_MaybeAsync_3(_ex);
+            }
         }
         catch (Exception _ex)
         {

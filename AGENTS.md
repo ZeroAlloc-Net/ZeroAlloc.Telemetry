@@ -122,7 +122,14 @@ solution and fails when a packed DLL references Roslyn above 5.0.0.
   the caller, which the async core used to avoid by running in its own execution context, so the public
   method puts `Activity.Current` back before it returns (`SampledOutBehaviorTests`). The inner call is
   made in the public method too, and a synchronous throw becomes a faulted awaitable that the core
-  awaits, so it is recorded and surfaces on the await as before (`ExceptionSemanticsTests`).
+  awaits, so it is recorded and surfaces on the await as before (`ExceptionSemanticsTests`). A throw
+  from a sampler, from `ActivityStarted`, from `ActivityStopped` or from a measurement callback also
+  comes back as a faulted awaitable, never synchronously, and a failed start puts the caller's span
+  back, because `Activity.Start` makes the new span current before it calls `ActivityStarted`
+  (`ListenerFailureTests`, which also pass on the proxy before this change). The span stays current for the
+  completed path and the async core, so measurements are recorded with it as `Activity.Current`.
+  The names the awaitable path generates are checked against the method's parameters and reserved
+  against metric fields (`GeneratedNameCollisionTests`).
 - The generator targets `netstandard2.0` with `EnforceExtendedAnalyzerRules`: no APIs newer than that,
   and keep the incremental pipeline cacheable (`IncrementalCachingTests` guards it, models in
   `Models/` are value-equatable).

@@ -63,9 +63,16 @@ internal sealed class OrderServiceInstrumented : IOrderService
     {
         try
         {
-            _pending.GetAwaiter().GetResult();
-            _orders_created.Add(1);
-            return default;
+            try
+            {
+                _pending.GetAwaiter().GetResult();
+                _orders_created.Add(1);
+                return default;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_CreateOrderAsync_0(_ex);
+            }
         }
         catch (Exception _ex)
         {

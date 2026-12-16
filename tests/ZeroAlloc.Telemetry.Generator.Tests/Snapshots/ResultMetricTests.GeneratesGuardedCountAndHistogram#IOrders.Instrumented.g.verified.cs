@@ -19,7 +19,29 @@ internal sealed class OrdersInstrumented : IOrders
 
     public global::System.Threading.Tasks.Task<global::Result<string, global::OrderError>> AcceptAsync(string orderId, global::System.Threading.CancellationToken ct)
     {
-        var _activity = _activitySource.StartActivity("orders.accept");
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity("orders.accept");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_AcceptAsync_0(_ex);
+            }
+        }
 
         if (_activity is null && !_orders_accepted.Enabled && !_orders_accept_ms.Enabled)
         {
@@ -44,17 +66,20 @@ internal sealed class OrdersInstrumented : IOrders
             _pending = _fault_AcceptAsync_0(_ex);
         }
 
-        if (_activity is not null)
-            Activity.Current = _activity.Parent;
-
         if (_pending.IsCompletedSuccessfully)
             return _done_AcceptAsync_0(_pending, _activity, _sw, orderId, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
 
         return _core_AcceptAsync_0(_pending, _activity, _sw, orderId, ct);
     }
 
     private async global::System.Threading.Tasks.Task<global::Result<string, global::OrderError>> _core_AcceptAsync_0(global::System.Threading.Tasks.Task<global::Result<string, global::OrderError>> _pending, Activity? _activity, long _sw, string orderId, global::System.Threading.CancellationToken ct)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {
@@ -81,26 +106,36 @@ internal sealed class OrdersInstrumented : IOrders
 
     private global::System.Threading.Tasks.Task<global::Result<string, global::OrderError>> _done_AcceptAsync_0(global::System.Threading.Tasks.Task<global::Result<string, global::OrderError>> _pending, Activity? _activity, long _sw, string orderId, global::System.Threading.CancellationToken ct)
     {
-        using var _span = _activity;
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            var _tagged = _result;
-            if (_tagged?.IsSuccess == true)
-                _orders_accepted.Add(1);
-            if (_sw != 0 && _tagged?.IsSuccess == true)
-                _orders_accept_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
-            return _pending;
-        }
-        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
-        {
-            _activity?.SetTag("cancelled", true);
-            return _fault_AcceptAsync_0(_oce);
+            using var _span = _activity;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                var _tagged = _result;
+                if (_tagged?.IsSuccess == true)
+                    _orders_accepted.Add(1);
+                if (_sw != 0 && _tagged?.IsSuccess == true)
+                    _orders_accept_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                return _fault_AcceptAsync_0(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_AcceptAsync_0(_ex);
+            }
         }
         catch (Exception _ex)
         {
-            _activity?.SetTag("error.type", _ex.GetType().FullName);
-            _activity?.SetStatus(ActivityStatusCode.Error);
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
             return _fault_AcceptAsync_0(_ex);
         }
     }

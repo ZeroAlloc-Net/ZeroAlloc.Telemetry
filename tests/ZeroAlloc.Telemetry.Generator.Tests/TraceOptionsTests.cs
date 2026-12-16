@@ -199,11 +199,10 @@ public class TraceOptionsTests
         run.Warnings.Should().BeEmpty();
         var proxy = Proxy(run, "IOps");
         // The start tags can throw, so an awaitable method starts its span inside a try block and
-        // hands a throw back as a faulted awaitable, as the async core did.
+        // hands a throw back as a faulted awaitable, as the async core did. The block is entered
+        // only when something listens, so the start does not check again.
         proxy.Should().Contain("""
-                        _activity = _activitySource.HasListeners()
-                            ? _activitySource.StartActivity("ChatAsync", ActivityKind.Client, default(ActivityContext), _startTags_ChatAsync_0(operation, request, topK))
-                            : null;
+                            _activity = _activitySource.StartActivity("ChatAsync", ActivityKind.Client, default(ActivityContext), _startTags_ChatAsync_0(operation, request, topK));
             """.Replace("\r", "", StringComparison.Ordinal));
         proxy.Should().Contain("""
                 private static TagList _startTags_ChatAsync_0(string operation, global::Request request, int topK)

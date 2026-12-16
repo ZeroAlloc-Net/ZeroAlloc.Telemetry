@@ -42,6 +42,7 @@ internal sealed class MetricFieldTable
     {
         "_activitySource", "_meter", "_inner", "_activity", "_sw", "_result", "_tagged", "_ex", "_implName",
         "_recordEach",
+        "_pending", "_span", "_oce", "_caller", "_dispose",
     };
 
     private readonly Dictionary<MetricKey, int> _indexByKey;
@@ -140,6 +141,7 @@ internal sealed class MetricFieldTable
         || name.StartsWith("_metricTag", StringComparison.Ordinal)
         || name.StartsWith("_core_", StringComparison.Ordinal)
         || name.StartsWith("_fault_", StringComparison.Ordinal)
+        || name.StartsWith("_done_", StringComparison.Ordinal)
         || name.StartsWith("_eachValue", StringComparison.Ordinal)
         || name.StartsWith("_nameArg", StringComparison.Ordinal)
         || name.StartsWith("_startTags", StringComparison.Ordinal)

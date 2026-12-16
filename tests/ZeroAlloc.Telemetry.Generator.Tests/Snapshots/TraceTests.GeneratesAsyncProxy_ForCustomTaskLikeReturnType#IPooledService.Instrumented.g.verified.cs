@@ -20,7 +20,29 @@ internal sealed class PooledServiceInstrumented : IPooledService
 
     public global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> ListAsync()
     {
-        var _activity = _activitySource.StartActivity("pooled.list");
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity("pooled.list");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_ListAsync_0(_ex);
+            }
+        }
 
         if (_activity is null && !_pooled_list_ms.Enabled)
         {
@@ -53,6 +75,9 @@ internal sealed class PooledServiceInstrumented : IPooledService
 
     private async global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _core_ListAsync_0(global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _pending, Activity? _activity, long _sw)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {
@@ -84,7 +109,29 @@ internal sealed class PooledServiceInstrumented : IPooledService
 
     public global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> CountAsync()
     {
-        var _activity = _activitySource.StartActivity("pooled.count");
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity("pooled.count");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_CountAsync_1(_ex);
+            }
+        }
 
         if (_activity is null && !_pooled_items.Enabled)
         {
@@ -116,6 +163,9 @@ internal sealed class PooledServiceInstrumented : IPooledService
 
     private async global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _core_CountAsync_1(global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _pending, Activity? _activity)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {
@@ -143,7 +193,29 @@ internal sealed class PooledServiceInstrumented : IPooledService
 
     public global::Pooled.PooledTask RunAsync()
     {
-        var _activity = _activitySource.StartActivity("pooled.run");
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity("pooled.run");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_RunAsync_2(_ex);
+            }
+        }
 
         if (_activity is null && !_pooled_run_ms.Enabled)
         {
@@ -176,6 +248,9 @@ internal sealed class PooledServiceInstrumented : IPooledService
 
     private async global::Pooled.PooledTask _core_RunAsync_2(global::Pooled.PooledTask _pending, Activity? _activity, long _sw)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {

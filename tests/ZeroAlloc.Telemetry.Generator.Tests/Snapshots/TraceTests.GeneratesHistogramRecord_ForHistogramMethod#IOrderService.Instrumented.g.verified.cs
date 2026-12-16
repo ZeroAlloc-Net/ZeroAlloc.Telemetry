@@ -78,25 +78,32 @@ internal sealed class OrderServiceInstrumented : IOrderService
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            if (_sw != 0)
-                _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
-            return new(_result);
-        }
-        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
-        {
-            if (_sw != 0)
-                _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
-            return _fault_GetOrderAsync_0(_oce);
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                if (_sw != 0)
+                    _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return new(_result);
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                if (_sw != 0)
+                    _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _fault_GetOrderAsync_0(_oce);
+            }
+            catch (Exception _ex)
+            {
+                if (_sw != 0 && _order_duration_ms.Enabled)
+                {
+                    var _metricTags0 = new TagList();
+                    _metricTags0.Add("error.type", _ex.GetType().FullName);
+                    _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                }
+                return _fault_GetOrderAsync_0(_ex);
+            }
         }
         catch (Exception _ex)
         {
-            if (_sw != 0 && _order_duration_ms.Enabled)
-            {
-                var _metricTags0 = new TagList();
-                _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
-            }
             return _fault_GetOrderAsync_0(_ex);
         }
     }

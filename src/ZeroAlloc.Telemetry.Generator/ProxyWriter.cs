@@ -238,7 +238,7 @@ internal static class ProxyWriter
 
         if (instrumented)
         {
-            WriteAwaitCore(sb, method, index, fields);
+            WriteAwaitCore(sb, method, index, fields, restoreSpan: true);
             if (method.Awaitable != AwaitableKind.Other)
                 WriteCompletedPath(sb, method, index, fields, fault);
         }
@@ -256,6 +256,7 @@ internal static class ProxyWriter
         StringBuilder sb, MethodModel method, int index, string argList, string inner, string fault, MetricFieldTable fields)
     {
         var faultCall = fault + method.TypeParameters;
+        var pending = LocalName(method, PendingLocal);
         if (method.TraceName is not null)
             WriteAwaitableSpanStart(sb, method, index, faultCall);
 
@@ -271,32 +272,36 @@ internal static class ProxyWriter
         // A synchronous throw of the inner call becomes a faulted awaitable, which the core awaits
         // inside its try, so it is recorded and surfaces on the await exactly as it did when the
         // inner call was made by the async core itself.
-        sb.AppendLine($"        {method.ReturnType} _pending;");
+        sb.AppendLine($"        {method.ReturnType} {pending};");
         sb.AppendLine("        try");
         sb.AppendLine("        {");
-        sb.AppendLine($"            _pending = {inner};");
+        sb.AppendLine($"            {pending} = {inner};");
         sb.AppendLine("        }");
         sb.AppendLine("        catch (Exception _ex)");
         sb.AppendLine("        {");
-        sb.AppendLine($"            _pending = {faultCall}(_ex);");
+        sb.AppendLine($"            {pending} = {faultCall}(_ex);");
         sb.AppendLine("        }");
+        sb.AppendLine();
+
+        var arguments = string.Join(", ", AwaitCoreArguments(method));
+        if (method.Awaitable != AwaitableKind.Other)
+        {
+            // The span stays current for the completed path: it records the measurements, which
+            // read Activity.Current for their exemplars, and ends the span, which puts the
+            // caller's span back.
+            sb.AppendLine($"        if ({pending}.IsCompletedSuccessfully)");
+            sb.AppendLine($"            return {CompletedMethodName(method, index)}{method.TypeParameters}({arguments});");
+            sb.AppendLine();
+        }
 
         if (method.TraceName is not null)
         {
             // StartActivity made the span current on this thread, which the caller must not see
             // once the call returns: the async core made it current in its own execution context,
-            // and went back to the caller's when it first awaited.
-            sb.AppendLine();
+            // and went back to the caller's when it first awaited. The core makes it current again
+            // for itself, so what it records after an await sees the span.
             sb.AppendLine("        if (_activity is not null)");
             sb.AppendLine("            Activity.Current = _activity.Parent;");
-        }
-
-        sb.AppendLine();
-        var arguments = string.Join(", ", AwaitCoreArguments(method));
-        if (method.Awaitable != AwaitableKind.Other)
-        {
-            sb.AppendLine("        if (_pending.IsCompletedSuccessfully)");
-            sb.AppendLine($"            return {CompletedMethodName(method, index)}{method.TypeParameters}({arguments});");
             sb.AppendLine();
         }
 
@@ -304,30 +309,45 @@ internal static class ProxyWriter
     }
 
     /// <summary>
-    /// Starts the span of an awaitable method into <c>_activity</c>. Whatever can throw before the
-    /// call is guarded: the async core ran it, so a throw became a faulted task, and the span has to
-    /// be ended here since nothing else will.
+    /// Starts the span of an awaitable method into <c>_activity</c>. Everything between listening
+    /// and the inner call is guarded: the async core ran it, so a throw, from a sampler, from
+    /// <c>ActivityStarted</c>, from a tag read or from <c>ActivityStopped</c> while the span is
+    /// ended, became a faulted task. A failed start has already made the new span current without
+    /// returning it, so the caller's span is put back too.
     /// </summary>
+    /// <remarks>
+    /// <c>Activity.Start</c> makes the span current and then calls <c>ActivityStarted</c>, and
+    /// <c>Activity.Stop</c> calls <c>ActivityStopped</c> before it restores the previous span, so
+    /// a throw from either leaves the span current. Nothing is read before the first listener
+    /// attaches: a source nobody listens to costs one check.
+    /// </remarks>
     private static void WriteAwaitableSpanStart(StringBuilder sb, MethodModel method, int index, string faultCall)
     {
-        if (!SpanSetupCanThrow(method))
-        {
-            WriteSpanStart(sb, method, index, "var", Indent);
-            WriteSpanDecorations(sb, method, Indent);
-            sb.AppendLine();
-            return;
-        }
-
+        var caller = LocalName(method, CallerLocal);
+        var dispose = LocalName(method, DisposeLocal);
         sb.AppendLine("        Activity? _activity = null;");
-        sb.AppendLine("        try");
+        sb.AppendLine("        if (_activitySource.HasListeners())");
         sb.AppendLine("        {");
-        WriteSpanStart(sb, method, index, null, Indent + "    ");
-        WriteSpanDecorations(sb, method, Indent + "    ");
-        sb.AppendLine("        }");
-        sb.AppendLine("        catch (Exception _ex)");
-        sb.AppendLine("        {");
-        sb.AppendLine("            _activity?.Dispose();");
-        sb.AppendLine($"            return {faultCall}(_ex);");
+        sb.AppendLine($"            var {caller} = Activity.Current;");
+        sb.AppendLine("            try");
+        sb.AppendLine("            {");
+        WriteSpanStart(sb, method, index, null, Indent + "        ", listening: true);
+        WriteSpanDecorations(sb, method, Indent + "        ");
+        sb.AppendLine("            }");
+        sb.AppendLine("            catch (Exception _ex)");
+        sb.AppendLine("            {");
+        sb.AppendLine("                try");
+        sb.AppendLine("                {");
+        sb.AppendLine("                    _activity?.Dispose();");
+        sb.AppendLine("                }");
+        sb.AppendLine($"                catch (Exception {dispose})");
+        sb.AppendLine("                {");
+        sb.AppendLine($"                    _ex = {dispose};");
+        sb.AppendLine("                }");
+        sb.AppendLine();
+        sb.AppendLine($"                Activity.Current = {caller};");
+        sb.AppendLine($"                return {faultCall}(_ex);");
+        sb.AppendLine("            }");
         sb.AppendLine("        }");
         sb.AppendLine();
     }
@@ -335,7 +355,7 @@ internal static class ProxyWriter
     /// <summary>What the public method hands the async core and the completed path.</summary>
     private static List<string> AwaitCoreArguments(MethodModel method)
     {
-        var arguments = new List<string> { "_pending" };
+        var arguments = new List<string> { LocalName(method, PendingLocal) };
         if (method.TraceName is not null)
             arguments.Add("_activity");
         if (method.Histogram is not null)
@@ -347,7 +367,7 @@ internal static class ProxyWriter
     /// <summary>The parameters of the async core and the completed path, in the order of <see cref="AwaitCoreArguments"/>.</summary>
     private static List<string> AwaitCoreParameters(MethodModel method)
     {
-        var parameters = new List<string> { $"{method.ReturnType} _pending" };
+        var parameters = new List<string> { $"{method.ReturnType} {LocalName(method, PendingLocal)}" };
         if (method.TraceName is not null)
             parameters.Add("Activity? _activity");
         if (method.Histogram is not null)
@@ -362,20 +382,85 @@ internal static class ProxyWriter
     /// state machine and no new task. A failure while recording becomes a faulted awaitable, as it
     /// does in the core.
     /// </summary>
+    /// <remarks>
+    /// The whole body is inside one try. The core's <c>using</c> and the recording in its catch
+    /// blocks ran in an async method, so a throw from <c>ActivityStopped</c> or from a histogram
+    /// callback that fails again while the error is recorded became a faulted task. Here it is
+    /// caught and returned the same way; a span that could not be stopped has not put the caller's
+    /// span back, so that is done too. The recording runs while the span is still current.
+    /// </remarks>
     private static void WriteCompletedPath(StringBuilder sb, MethodModel method, int index, MetricFieldTable fields, string fault)
     {
+        var faultCall = fault + method.TypeParameters;
+        var body = new StringBuilder();
+        if (method.TraceName is not null)
+            body.AppendLine($"        using var {LocalName(method, SpanLocal)} = _activity;");
+        WriteInstrumentedBody(body, method, string.Empty, fields, pending: LocalName(method, PendingLocal), completedFault: faultCall);
+
         sb.AppendLine();
         WriteSignature(sb, method, "private ", CompletedMethodName(method, index), string.Join(", ", AwaitCoreParameters(method)));
         sb.AppendLine("    {");
+        sb.AppendLine("        try");
+        sb.AppendLine("        {");
+        foreach (var line in body.ToString().Split(["\r\n", "\n"], StringSplitOptions.None))
+        {
+            if (line.Length > 0)
+                sb.Append("    ").AppendLine(line);
+        }
+
+        sb.AppendLine("        }");
+        sb.AppendLine("        catch (Exception _ex)");
+        sb.AppendLine("        {");
         if (method.TraceName is not null)
-            sb.AppendLine("        using var _span = _activity;");
-        WriteInstrumentedBody(sb, method, string.Empty, fields, pending: "_pending", completedFault: fault + method.TypeParameters);
+        {
+            sb.AppendLine("            if (_activity is not null)");
+            sb.AppendLine("                Activity.Current = _activity.Parent;");
+            sb.AppendLine();
+        }
+
+        sb.AppendLine($"            return {faultCall}(_ex);");
+        sb.AppendLine("        }");
         sb.AppendLine("    }");
     }
 
     /// <summary>The sync twin of an awaitable method's async core; see <see cref="WriteCompletedPath"/>.</summary>
     private static string CompletedMethodName(MethodModel method, int index) =>
         $"_done_{method.Name}_{index.ToString(CultureInfo.InvariantCulture)}";
+
+    // Locals and parameters the awaitable path adds to a method. Each is checked against the
+    // method's own parameters by LocalName, and reserved against metric fields in MetricFieldTable.
+    private const string PendingLocal = "_pending";
+    private const string SpanLocal = "_span";
+    private const string OceLocal = "_oce";
+    private const string CallerLocal = "_caller";
+    private const string DisposeLocal = "_dispose";
+
+    /// <summary>
+    /// A generated local or parameter name that none of the method's parameters has: the name
+    /// itself, or the name with underscores appended until it is free. An interface whose
+    /// parameter is called <c>_pending</c> compiled before the proxy had such a local, and still
+    /// has to.
+    /// </summary>
+    private static string LocalName(MethodModel method, string name)
+    {
+        for (var extra = 0; ; extra++)
+        {
+            var candidate = extra == 0 ? name : name + new string('_', extra);
+            if (!HasParameter(method, candidate))
+                return candidate;
+        }
+    }
+
+    private static bool HasParameter(MethodModel method, string name)
+    {
+        foreach (var parameter in method.Parameters)
+        {
+            if (string.Equals(parameter.Name, name, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
+    }
 
     private static void WriteSyncMethod(
         StringBuilder sb, MethodModel method, int index, string paramList, string argList, bool instrumented, MetricFieldTable fields)
@@ -442,10 +527,11 @@ internal static class ProxyWriter
         if (method.Histogram is not null)
             sb.AppendLine(StopwatchStart(method, fields));
 
-        sb.AppendLine($"        {method.ReturnType} _pending;");
+        var splitPending = LocalName(method, PendingLocal);
+        sb.AppendLine($"        {method.ReturnType} {splitPending};");
         sb.AppendLine("        try");
         sb.AppendLine("        {");
-        sb.AppendLine($"            _pending = {inner};");
+        sb.AppendLine($"            {splitPending} = {inner};");
         sb.AppendLine("        }");
         var tagLists = 0;
         WriteCatchBlock(sb, method, fields, ref tagLists, disposeSpan: true);
@@ -461,14 +547,24 @@ internal static class ProxyWriter
     /// records what the method records. Parameters an async method can hold arrive by value, after
     /// the call, so an out parameter has its value.
     /// </summary>
-    private static void WriteAwaitCore(StringBuilder sb, MethodModel method, int index, MetricFieldTable fields)
+    private static void WriteAwaitCore(StringBuilder sb, MethodModel method, int index, MetricFieldTable fields, bool restoreSpan = false)
     {
         sb.AppendLine();
         WriteSignature(sb, method, "private async ", CoreMethodName(method, index), string.Join(", ", AwaitCoreParameters(method)));
         sb.AppendLine("    {");
+        if (restoreSpan && method.TraceName is not null)
+        {
+            // The public method put the caller's span back. What the core records after its first
+            // await runs in the core's own execution context, where the span is current again,
+            // as it was when the core started the span itself.
+            sb.AppendLine("        if (_activity is not null)");
+            sb.AppendLine("            Activity.Current = _activity;");
+            sb.AppendLine();
+        }
+
         if (method.TraceName is not null)
-            sb.AppendLine("        using var _span = _activity;");
-        WriteInstrumentedBody(sb, method, string.Empty, fields, pending: "_pending");
+            sb.AppendLine($"        using var {LocalName(method, SpanLocal)} = _activity;");
+        WriteInstrumentedBody(sb, method, string.Empty, fields, pending: LocalName(method, PendingLocal));
         sb.AppendLine("    }");
     }
 
@@ -619,7 +715,8 @@ internal static class ProxyWriter
     /// The statement that starts the span. <paramref name="declaration"/> declares <c>_activity</c>
     /// with it, or is null to assign a variable declared earlier.
     /// </summary>
-    private static void WriteSpanStart(StringBuilder sb, MethodModel method, int index, string? declaration, string indent)
+    private static void WriteSpanStart(
+        StringBuilder sb, MethodModel method, int index, string? declaration, string indent, bool listening = false)
     {
         // A templated name was resolved against the wrapped instance in the constructor; a
         // constant one is emitted inline, so the common case stays a plain string literal.
@@ -633,9 +730,17 @@ internal static class ProxyWriter
         {
             // The tags go to StartActivity, so a sampler sees them. They are only collected when
             // something listens; StartActivity returns null without a listener anyway.
-            sb.AppendLine($"{indent}{target} = _activitySource.HasListeners()");
-            sb.AppendLine($"{indent}    ? _activitySource.StartActivity({spanName}, {trace!.Kind ?? "ActivityKind.Internal"}, default(ActivityContext), {StartTagsMethodName(method, index)}{method.TypeParameters}({string.Join(", ", ByValue(method).Select(p => Id(p.Name)))}))");
-            sb.AppendLine($"{indent}    : null;");
+            var start = $"_activitySource.StartActivity({spanName}, {trace!.Kind ?? "ActivityKind.Internal"}, default(ActivityContext), {StartTagsMethodName(method, index)}{method.TypeParameters}({string.Join(", ", ByValue(method).Select(p => Id(p.Name)))}))";
+            if (listening)
+            {
+                sb.AppendLine($"{indent}{target} = {start};");
+            }
+            else
+            {
+                sb.AppendLine($"{indent}{target} = _activitySource.HasListeners()");
+                sb.AppendLine($"{indent}    ? {start}");
+                sb.AppendLine($"{indent}    : null;");
+            }
         }
         else if (trace?.Kind is { } kind)
         {
@@ -829,7 +934,7 @@ internal static class ProxyWriter
         }
 
         if (completedFault is not null)
-            sb.AppendLine($"            return {CompletedReturn(method)};");
+            sb.AppendLine($"            return {CompletedReturn(method, pending!)};");
         else if (!method.ReturnsVoid)
             sb.AppendLine("            return _result;");
 
@@ -842,11 +947,11 @@ internal static class ProxyWriter
     /// harmless. A <c>ValueTask</c> may be backed by a source that is reset once its result is read,
     /// so a fresh completed one is returned instead.
     /// </summary>
-    private static string CompletedReturn(MethodModel method) => method.Awaitable switch
+    private static string CompletedReturn(MethodModel method, string pending) => method.Awaitable switch
     {
         AwaitableKind.ValueTask => "default",
         AwaitableKind.ValueTaskOfT => "new(_result)",
-        _ => "_pending",
+        _ => pending,
     };
 
     /// <summary>
@@ -1320,7 +1425,7 @@ internal static class ProxyWriter
 
         sb.AppendLine(completedFault is null
             ? $"        catch (OperationCanceledException) when ({string.Join(" || ", tokens)})"
-            : $"        catch (OperationCanceledException _oce) when ({string.Join(" || ", tokens)})");
+            : $"        catch (OperationCanceledException {LocalName(method, OceLocal)}) when ({string.Join(" || ", tokens)})");
         sb.AppendLine("        {");
         if (method.TraceName is not null)
             sb.AppendLine($"            _activity?.SetTag({Literal(CancelledTag)}, true);");
@@ -1328,7 +1433,7 @@ internal static class ProxyWriter
             WriteMeasurement(sb, method, histogram, fields, null, Elapsed(histogram), root: null, ref tagLists, timed: true);
         if (disposeSpan && method.TraceName is not null)
             sb.AppendLine("            _activity?.Dispose();");
-        sb.AppendLine(completedFault is null ? "            throw;" : $"            return {completedFault}(_oce);");
+        sb.AppendLine(completedFault is null ? "            throw;" : $"            return {completedFault}({LocalName(method, OceLocal)});");
         sb.AppendLine("        }");
     }
 

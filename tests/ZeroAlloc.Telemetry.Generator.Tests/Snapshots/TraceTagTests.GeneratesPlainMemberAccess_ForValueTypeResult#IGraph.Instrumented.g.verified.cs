@@ -17,7 +17,29 @@ internal sealed class GraphInstrumented : IGraph
 
     public global::System.Threading.Tasks.Task<global::System.ReadOnlyMemory<byte>> ClusterAsync(global::System.Threading.CancellationToken ct)
     {
-        var _activity = _activitySource.StartActivity("graph.cluster");
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity("graph.cluster");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_ClusterAsync_0(_ex);
+            }
+        }
 
         if (_activity is null)
         {
@@ -41,17 +63,20 @@ internal sealed class GraphInstrumented : IGraph
             _pending = _fault_ClusterAsync_0(_ex);
         }
 
-        if (_activity is not null)
-            Activity.Current = _activity.Parent;
-
         if (_pending.IsCompletedSuccessfully)
             return _done_ClusterAsync_0(_pending, _activity, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
 
         return _core_ClusterAsync_0(_pending, _activity, ct);
     }
 
     private async global::System.Threading.Tasks.Task<global::System.ReadOnlyMemory<byte>> _core_ClusterAsync_0(global::System.Threading.Tasks.Task<global::System.ReadOnlyMemory<byte>> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {
@@ -74,22 +99,32 @@ internal sealed class GraphInstrumented : IGraph
 
     private global::System.Threading.Tasks.Task<global::System.ReadOnlyMemory<byte>> _done_ClusterAsync_0(global::System.Threading.Tasks.Task<global::System.ReadOnlyMemory<byte>> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
     {
-        using var _span = _activity;
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            _activity?.SetTag("graph.community.count", _result.Length);
-            return _pending;
-        }
-        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
-        {
-            _activity?.SetTag("cancelled", true);
-            return _fault_ClusterAsync_0(_oce);
+            using var _span = _activity;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                _activity?.SetTag("graph.community.count", _result.Length);
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                return _fault_ClusterAsync_0(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_ClusterAsync_0(_ex);
+            }
         }
         catch (Exception _ex)
         {
-            _activity?.SetTag("error.type", _ex.GetType().FullName);
-            _activity?.SetStatus(ActivityStatusCode.Error);
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
             return _fault_ClusterAsync_0(_ex);
         }
     }
@@ -103,7 +138,29 @@ internal sealed class GraphInstrumented : IGraph
 
     public global::System.Threading.Tasks.Task<int?> CountAsync(global::System.Threading.CancellationToken ct)
     {
-        var _activity = _activitySource.StartActivity("graph.count");
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity("graph.count");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_CountAsync_1(_ex);
+            }
+        }
 
         if (_activity is null)
         {
@@ -127,17 +184,20 @@ internal sealed class GraphInstrumented : IGraph
             _pending = _fault_CountAsync_1(_ex);
         }
 
-        if (_activity is not null)
-            Activity.Current = _activity.Parent;
-
         if (_pending.IsCompletedSuccessfully)
             return _done_CountAsync_1(_pending, _activity, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
 
         return _core_CountAsync_1(_pending, _activity, ct);
     }
 
     private async global::System.Threading.Tasks.Task<int?> _core_CountAsync_1(global::System.Threading.Tasks.Task<int?> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {
@@ -161,23 +221,33 @@ internal sealed class GraphInstrumented : IGraph
 
     private global::System.Threading.Tasks.Task<int?> _done_CountAsync_1(global::System.Threading.Tasks.Task<int?> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
     {
-        using var _span = _activity;
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            var _tagged = _result;
-            _activity?.SetTag("graph.node.count", _tagged);
-            return _pending;
-        }
-        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
-        {
-            _activity?.SetTag("cancelled", true);
-            return _fault_CountAsync_1(_oce);
+            using var _span = _activity;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                var _tagged = _result;
+                _activity?.SetTag("graph.node.count", _tagged);
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                return _fault_CountAsync_1(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_CountAsync_1(_ex);
+            }
         }
         catch (Exception _ex)
         {
-            _activity?.SetTag("error.type", _ex.GetType().FullName);
-            _activity?.SetStatus(ActivityStatusCode.Error);
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
             return _fault_CountAsync_1(_ex);
         }
     }

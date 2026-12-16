@@ -46,12 +46,12 @@ public class MultiTraceTagTests
         run.Warnings.Should().BeEmpty();
         var proxy = Proxy(run);
         proxy.Should().Contain("""
-                        var _tag_endpoint = endpoint;
-                        _activity?.SetTag("server.address", _tag_endpoint?.Host);
-                        _activity?.SetTag("server.port", _tag_endpoint?.Port);
-                        var _tag_request = request;
-                        _activity?.SetTag("gen_ai.request.model", _tag_request?.Model);
-                        _activity?.SetTag("jev.question.count", _tag_request?.Questions?.Count);
+                            var _tag_endpoint = endpoint;
+                            _activity?.SetTag("server.address", _tag_endpoint?.Host);
+                            _activity?.SetTag("server.port", _tag_endpoint?.Port);
+                            var _tag_request = request;
+                            _activity?.SetTag("gen_ai.request.model", _tag_request?.Model);
+                            _activity?.SetTag("jev.question.count", _tag_request?.Questions?.Count);
             """.Replace("\r", "", StringComparison.Ordinal));
     }
 

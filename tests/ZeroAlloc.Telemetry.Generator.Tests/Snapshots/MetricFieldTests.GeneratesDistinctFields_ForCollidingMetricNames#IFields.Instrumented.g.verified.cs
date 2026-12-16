@@ -71,9 +71,16 @@ internal sealed class FieldsInstrumented : IFields
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            _x.Add(1);
-            return _pending;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                _x.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_CountedAsync_0(_ex);
+            }
         }
         catch (Exception _ex)
         {
@@ -150,25 +157,32 @@ internal sealed class FieldsInstrumented : IFields
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            if (_sw != 0)
-                _x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
-            return _pending;
-        }
-        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
-        {
-            if (_sw != 0)
-                _x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
-            return _fault_TimedAsync_1(_oce);
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                if (_sw != 0)
+                    _x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                if (_sw != 0)
+                    _x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _fault_TimedAsync_1(_oce);
+            }
+            catch (Exception _ex)
+            {
+                if (_sw != 0 && _x_2.Enabled)
+                {
+                    var _metricTags0 = new TagList();
+                    _metricTags0.Add("error.type", _ex.GetType().FullName);
+                    _x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                }
+                return _fault_TimedAsync_1(_ex);
+            }
         }
         catch (Exception _ex)
         {
-            if (_sw != 0 && _x_2.Enabled)
-            {
-                var _metricTags0 = new TagList();
-                _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
-            }
             return _fault_TimedAsync_1(_ex);
         }
     }
@@ -228,9 +242,16 @@ internal sealed class FieldsInstrumented : IFields
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            _a_b.Add(1);
-            return _pending;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                _a_b.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_DottedAsync_2(_ex);
+            }
         }
         catch (Exception _ex)
         {
@@ -293,9 +314,16 @@ internal sealed class FieldsInstrumented : IFields
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            _a_b_2.Add(1);
-            return _pending;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                _a_b_2.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_UnderscoredAsync_3(_ex);
+            }
         }
         catch (Exception _ex)
         {
@@ -358,9 +386,16 @@ internal sealed class FieldsInstrumented : IFields
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            _http_requests_total.Add(1);
-            return _pending;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                _http_requests_total.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_SlashAsync_4(_ex);
+            }
         }
         catch (Exception _ex)
         {
@@ -423,9 +458,16 @@ internal sealed class FieldsInstrumented : IFields
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            _say__hi_.Add(1);
-            return _pending;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                _say__hi_.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_QuotedAsync_5(_ex);
+            }
         }
         catch (Exception _ex)
         {
@@ -488,9 +530,16 @@ internal sealed class FieldsInstrumented : IFields
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            _metric_meter.Add(1);
-            return _pending;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                _metric_meter.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_MeterAsync_6(_ex);
+            }
         }
         catch (Exception _ex)
         {
@@ -567,25 +616,32 @@ internal sealed class FieldsInstrumented : IFields
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            if (_sw != 0)
-                _metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
-            return _pending;
-        }
-        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
-        {
-            if (_sw != 0)
-                _metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
-            return _fault_ResultAsync_7(_oce);
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                if (_sw != 0)
+                    _metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                if (_sw != 0)
+                    _metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _fault_ResultAsync_7(_oce);
+            }
+            catch (Exception _ex)
+            {
+                if (_sw != 0 && _metric_result.Enabled)
+                {
+                    var _metricTags0 = new TagList();
+                    _metricTags0.Add("error.type", _ex.GetType().FullName);
+                    _metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                }
+                return _fault_ResultAsync_7(_ex);
+            }
         }
         catch (Exception _ex)
         {
-            if (_sw != 0 && _metric_result.Enabled)
-            {
-                var _metricTags0 = new TagList();
-                _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
-            }
             return _fault_ResultAsync_7(_ex);
         }
     }
@@ -645,9 +701,16 @@ internal sealed class FieldsInstrumented : IFields
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            _x.Add(1);
-            return _pending;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                _x.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_CountedAgainAsync_8(_ex);
+            }
         }
         catch (Exception _ex)
         {

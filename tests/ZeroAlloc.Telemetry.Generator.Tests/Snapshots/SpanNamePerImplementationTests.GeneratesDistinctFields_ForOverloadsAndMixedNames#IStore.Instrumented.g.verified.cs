@@ -27,7 +27,29 @@ internal sealed class StoreInstrumented : IStore
 
     public global::System.Threading.Tasks.Task SaveAsync(string key)
     {
-        var _activity = _activitySource.StartActivity(_spanName_SaveAsync_0);
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity(_spanName_SaveAsync_0);
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_SaveAsync_0(_ex);
+            }
+        }
 
         if (_activity is null)
         {
@@ -51,17 +73,20 @@ internal sealed class StoreInstrumented : IStore
             _pending = _fault_SaveAsync_0(_ex);
         }
 
-        if (_activity is not null)
-            Activity.Current = _activity.Parent;
-
         if (_pending.IsCompletedSuccessfully)
             return _done_SaveAsync_0(_pending, _activity, key);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
 
         return _core_SaveAsync_0(_pending, _activity, key);
     }
 
     private async global::System.Threading.Tasks.Task _core_SaveAsync_0(global::System.Threading.Tasks.Task _pending, Activity? _activity, string key)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {
@@ -77,16 +102,26 @@ internal sealed class StoreInstrumented : IStore
 
     private global::System.Threading.Tasks.Task _done_SaveAsync_0(global::System.Threading.Tasks.Task _pending, Activity? _activity, string key)
     {
-        using var _span = _activity;
         try
         {
-            _pending.GetAwaiter().GetResult();
-            return _pending;
+            using var _span = _activity;
+            try
+            {
+                _pending.GetAwaiter().GetResult();
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_SaveAsync_0(_ex);
+            }
         }
         catch (Exception _ex)
         {
-            _activity?.SetTag("error.type", _ex.GetType().FullName);
-            _activity?.SetStatus(ActivityStatusCode.Error);
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
             return _fault_SaveAsync_0(_ex);
         }
     }
@@ -99,7 +134,29 @@ internal sealed class StoreInstrumented : IStore
 
     public global::System.Threading.Tasks.Task SaveAsync(string key, int ttl)
     {
-        var _activity = _activitySource.StartActivity(_spanName_SaveAsync_1);
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity(_spanName_SaveAsync_1);
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_SaveAsync_1(_ex);
+            }
+        }
 
         if (_activity is null)
         {
@@ -123,17 +180,20 @@ internal sealed class StoreInstrumented : IStore
             _pending = _fault_SaveAsync_1(_ex);
         }
 
-        if (_activity is not null)
-            Activity.Current = _activity.Parent;
-
         if (_pending.IsCompletedSuccessfully)
             return _done_SaveAsync_1(_pending, _activity, key, ttl);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
 
         return _core_SaveAsync_1(_pending, _activity, key, ttl);
     }
 
     private async global::System.Threading.Tasks.Task _core_SaveAsync_1(global::System.Threading.Tasks.Task _pending, Activity? _activity, string key, int ttl)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {
@@ -149,16 +209,26 @@ internal sealed class StoreInstrumented : IStore
 
     private global::System.Threading.Tasks.Task _done_SaveAsync_1(global::System.Threading.Tasks.Task _pending, Activity? _activity, string key, int ttl)
     {
-        using var _span = _activity;
         try
         {
-            _pending.GetAwaiter().GetResult();
-            return _pending;
+            using var _span = _activity;
+            try
+            {
+                _pending.GetAwaiter().GetResult();
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_SaveAsync_1(_ex);
+            }
         }
         catch (Exception _ex)
         {
-            _activity?.SetTag("error.type", _ex.GetType().FullName);
-            _activity?.SetStatus(ActivityStatusCode.Error);
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
             return _fault_SaveAsync_1(_ex);
         }
     }
@@ -171,7 +241,29 @@ internal sealed class StoreInstrumented : IStore
 
     public global::System.Threading.Tasks.Task PurgeAsync()
     {
-        var _activity = _activitySource.StartActivity("store.constant");
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity("store.constant");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_PurgeAsync_2(_ex);
+            }
+        }
 
         if (_activity is null)
         {
@@ -195,17 +287,20 @@ internal sealed class StoreInstrumented : IStore
             _pending = _fault_PurgeAsync_2(_ex);
         }
 
-        if (_activity is not null)
-            Activity.Current = _activity.Parent;
-
         if (_pending.IsCompletedSuccessfully)
             return _done_PurgeAsync_2(_pending, _activity);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
 
         return _core_PurgeAsync_2(_pending, _activity);
     }
 
     private async global::System.Threading.Tasks.Task _core_PurgeAsync_2(global::System.Threading.Tasks.Task _pending, Activity? _activity)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {
@@ -221,16 +316,26 @@ internal sealed class StoreInstrumented : IStore
 
     private global::System.Threading.Tasks.Task _done_PurgeAsync_2(global::System.Threading.Tasks.Task _pending, Activity? _activity)
     {
-        using var _span = _activity;
         try
         {
-            _pending.GetAwaiter().GetResult();
-            return _pending;
+            using var _span = _activity;
+            try
+            {
+                _pending.GetAwaiter().GetResult();
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_PurgeAsync_2(_ex);
+            }
         }
         catch (Exception _ex)
         {
-            _activity?.SetTag("error.type", _ex.GetType().FullName);
-            _activity?.SetStatus(ActivityStatusCode.Error);
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
             return _fault_PurgeAsync_2(_ex);
         }
     }

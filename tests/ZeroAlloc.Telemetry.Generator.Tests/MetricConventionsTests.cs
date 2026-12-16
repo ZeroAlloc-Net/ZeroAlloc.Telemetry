@@ -252,6 +252,8 @@ public class MetricConventionsTests
         // The async core and its sync twin, for an inner call that already completed, record alike.
         var core = proxy[proxy.IndexOf("private async ", StringComparison.Ordinal)..proxy.IndexOf("_done_CompleteAsync_0(global", StringComparison.Ordinal)];
         var twin = proxy[proxy.IndexOf("_done_CompleteAsync_0(global", StringComparison.Ordinal)..proxy.IndexOf("private static async ", StringComparison.Ordinal)];
+        // The twin's last catch hands a failure of the recording itself back as a faulted awaitable.
+        twin = twin[..twin.LastIndexOf("\n        catch (Exception _ex)", StringComparison.Ordinal)];
         AssertThrowPathRecordsTheDuration(core, "catch (OperationCanceledException) when (ct.IsCancellationRequested)");
         AssertThrowPathRecordsTheDuration(twin, "catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)");
     }
@@ -347,8 +349,8 @@ public class MetricConventionsTests
         run.Errors.Should().BeEmpty();
         run.Warnings.Should().BeEmpty();
         var proxy = Proxy(run, "IOps");
-        proxy.Should().Contain("if (_span.Enabled)");
-        proxy.Should().Contain("_recordEach(_span, _result.Span);");
+        proxy.Should().Contain("if (_metric_span.Enabled)");
+        proxy.Should().Contain("_recordEach(_metric_span, _result.Span);");
         proxy.Should().Contain("_recordEach(_memory, _result.Memory.Span);");
         proxy.Should().Contain("if (_maybe.Enabled && _result.MaybeMemory is { } _read3)");
         proxy.Should().Contain("_recordEach(_maybe, _read3.Span);");

@@ -72,16 +72,23 @@ internal sealed class QuotesInstrumented : IQuotes
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            if (_quote_cost.Enabled && _result.Priced)
+            try
             {
-                var _metricTags0 = new TagList();
-                _metricTags0.Add("quote.region", _result.Region);
-                if (_result.Priced && _result.Currency is { } _metricTag0_1)
-                    _metricTags0.Add("quote.currency", _metricTag0_1);
-                _quote_cost.Record((double)_result.Cost, in _metricTags0);
+                var _result = _pending.GetAwaiter().GetResult();
+                if (_quote_cost.Enabled && _result.Priced)
+                {
+                    var _metricTags0 = new TagList();
+                    _metricTags0.Add("quote.region", _result.Region);
+                    if (_result.Priced && _result.Currency is { } _metricTag0_1)
+                        _metricTags0.Add("quote.currency", _metricTag0_1);
+                    _quote_cost.Record((double)_result.Cost, in _metricTags0);
+                }
+                return new(_result);
             }
-            return new(_result);
+            catch (Exception _ex)
+            {
+                return _fault_QuoteAsync_0(_ex);
+            }
         }
         catch (Exception _ex)
         {

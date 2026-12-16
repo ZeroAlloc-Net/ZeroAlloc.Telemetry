@@ -64,9 +64,16 @@ internal sealed class PlainServiceInstrumented : IPlainService
     {
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            _plain_calls.Add(1);
-            return _pending;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                _plain_calls.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_RunAsync_0(_ex);
+            }
         }
         catch (Exception _ex)
         {

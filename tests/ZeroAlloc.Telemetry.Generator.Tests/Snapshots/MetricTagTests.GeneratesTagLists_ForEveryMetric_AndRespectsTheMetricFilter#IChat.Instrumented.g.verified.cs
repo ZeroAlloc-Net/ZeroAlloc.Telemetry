@@ -21,7 +21,29 @@ internal sealed class ChatInstrumented : IChat
 
     public global::System.Threading.Tasks.Task<global::Result<global::Reply, global::LlmError>> CompleteAsync(string prompt, global::System.Threading.CancellationToken ct)
     {
-        var _activity = _activitySource.StartActivity("llm.complete");
+        Activity? _activity = null;
+        if (_activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = _activitySource.StartActivity("llm.complete");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_CompleteAsync_0(_ex);
+            }
+        }
 
         if (_activity is null && !_llm_calls.Enabled && !_llm_duration.Enabled && !_llm_tokens_input.Enabled && !_llm_cost.Enabled)
         {
@@ -46,17 +68,20 @@ internal sealed class ChatInstrumented : IChat
             _pending = _fault_CompleteAsync_0(_ex);
         }
 
-        if (_activity is not null)
-            Activity.Current = _activity.Parent;
-
         if (_pending.IsCompletedSuccessfully)
             return _done_CompleteAsync_0(_pending, _activity, _sw, prompt, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
 
         return _core_CompleteAsync_0(_pending, _activity, _sw, prompt, ct);
     }
 
     private async global::System.Threading.Tasks.Task<global::Result<global::Reply, global::LlmError>> _core_CompleteAsync_0(global::System.Threading.Tasks.Task<global::Result<global::Reply, global::LlmError>> _pending, Activity? _activity, long _sw, string prompt, global::System.Threading.CancellationToken ct)
     {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
         using var _span = _activity;
         try
         {
@@ -117,60 +142,70 @@ internal sealed class ChatInstrumented : IChat
 
     private global::System.Threading.Tasks.Task<global::Result<global::Reply, global::LlmError>> _done_CompleteAsync_0(global::System.Threading.Tasks.Task<global::Result<global::Reply, global::LlmError>> _pending, Activity? _activity, long _sw, string prompt, global::System.Threading.CancellationToken ct)
     {
-        using var _span = _activity;
         try
         {
-            var _result = _pending.GetAwaiter().GetResult();
-            var _tagged = _result;
-            if (_llm_tokens_input.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Input is { } _read0)
+            using var _span = _activity;
+            try
             {
-                var _metricTags0 = new TagList();
-                if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag0_0)
-                    _metricTags0.Add("gen_ai.response.model", _metricTag0_0);
-                _llm_tokens_input.Add(_read0, in _metricTags0);
+                var _result = _pending.GetAwaiter().GetResult();
+                var _tagged = _result;
+                if (_llm_tokens_input.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Input is { } _read0)
+                {
+                    var _metricTags0 = new TagList();
+                    if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag0_0)
+                        _metricTags0.Add("gen_ai.response.model", _metricTag0_0);
+                    _llm_tokens_input.Add(_read0, in _metricTags0);
+                }
+                if (_llm_cost.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Cost is { } _read1)
+                {
+                    var _metricTags1 = new TagList();
+                    if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag1_0)
+                        _metricTags1.Add("gen_ai.response.model", _metricTag1_0);
+                    if (_tagged?.IsSuccess == true && _tagged?.Value?.Cached is { } _metricTag1_1)
+                        _metricTags1.Add("llm.cached", _metricTag1_1);
+                    _llm_cost.Record((double)_read1, in _metricTags1);
+                }
+                if (_llm_calls.Enabled)
+                {
+                    var _metricTags2 = new TagList();
+                    if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag2_0)
+                        _metricTags2.Add("gen_ai.response.model", _metricTag2_0);
+                    _llm_calls.Add(1, in _metricTags2);
+                }
+                if (_sw != 0 && _llm_duration.Enabled)
+                {
+                    var _metricTags3 = new TagList();
+                    if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag3_0)
+                        _metricTags3.Add("gen_ai.response.model", _metricTag3_0);
+                    _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags3);
+                }
+                return _pending;
             }
-            if (_llm_cost.Enabled && _tagged?.IsSuccess == true && _tagged?.Value?.Cost is { } _read1)
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
             {
-                var _metricTags1 = new TagList();
-                if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag1_0)
-                    _metricTags1.Add("gen_ai.response.model", _metricTag1_0);
-                if (_tagged?.IsSuccess == true && _tagged?.Value?.Cached is { } _metricTag1_1)
-                    _metricTags1.Add("llm.cached", _metricTag1_1);
-                _llm_cost.Record((double)_read1, in _metricTags1);
+                _activity?.SetTag("cancelled", true);
+                if (_sw != 0)
+                    _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _fault_CompleteAsync_0(_oce);
             }
-            if (_llm_calls.Enabled)
+            catch (Exception _ex)
             {
-                var _metricTags2 = new TagList();
-                if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag2_0)
-                    _metricTags2.Add("gen_ai.response.model", _metricTag2_0);
-                _llm_calls.Add(1, in _metricTags2);
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                if (_sw != 0 && _llm_duration.Enabled)
+                {
+                    var _metricTags4 = new TagList();
+                    _metricTags4.Add("error.type", _ex.GetType().FullName);
+                    _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags4);
+                }
+                return _fault_CompleteAsync_0(_ex);
             }
-            if (_sw != 0 && _llm_duration.Enabled)
-            {
-                var _metricTags3 = new TagList();
-                if (_tagged?.IsSuccess == true && _tagged?.Value?.Model is { } _metricTag3_0)
-                    _metricTags3.Add("gen_ai.response.model", _metricTag3_0);
-                _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags3);
-            }
-            return _pending;
-        }
-        catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
-        {
-            _activity?.SetTag("cancelled", true);
-            if (_sw != 0)
-                _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
-            return _fault_CompleteAsync_0(_oce);
         }
         catch (Exception _ex)
         {
-            _activity?.SetTag("error.type", _ex.GetType().FullName);
-            _activity?.SetStatus(ActivityStatusCode.Error);
-            if (_sw != 0 && _llm_duration.Enabled)
-            {
-                var _metricTags4 = new TagList();
-                _metricTags4.Add("error.type", _ex.GetType().FullName);
-                _llm_duration.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags4);
-            }
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
             return _fault_CompleteAsync_0(_ex);
         }
     }
