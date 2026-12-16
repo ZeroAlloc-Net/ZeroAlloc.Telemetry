@@ -19,6 +19,8 @@ The value proposition of ZeroAlloc.Telemetry is instrumentation that is cheap en
 | A meter listener, no tracer, inner task already completed | 0 B | `MeteredAllocationTests`, `MetricTagAllocationTests` |
 | A meter listener, no tracer, inner task pending | 112 B for `Task<T>`, 128 B for `ValueTask<T>` | `MeteredAllocationTests` |
 
+The figures hold for the shapes the gates use. The sampled-out gate uses spans without `TagsAtStart` and without tag values. The metered gates use methods whose metric tags are absent or string-valued, which do not box. A value type boxes when it becomes a tag value, since `SetTag` and `TagList.Add` take `object?`: a `TagsAtStart` tag such as an `int` parameter is boxed before the sampler answers, and a value-typed metric tag, a `bool` or an `int`, is boxed each time the measurement is recorded. Those allocations are on top of the figures above, and no gate pins them. With no listener and no enabled instrument nothing is built, so the 0 B row holds for tagged methods too.
+
 The 48 B of a sampled-out call are not the proxy's: they are what `ActivitySource.StartActivity` allocates in the BCL whenever a listener is subscribed, measured on .NET 10 and 11 with no proxy involved, even when the sampler answers `None`. Nothing in the proxy can avoid them, because only the sampler can say a span is dropped. A span a sampler records allocates its `Activity` and tags, and no gate promises otherwise.
 
 ## Why most instrumentation libraries allocate
@@ -100,7 +102,7 @@ Counter/histogram increments go through `Counter<long>.Add(...)` and `Histogram<
 
 **3. No `params object[]`**
 
-Tags, when present, go into a `TagList` struct on the stack, never a `params` array or a dictionary, and the generator knows the tag names at compile time. A tag value is an `object?`, so a value-type tag value boxes; strings do not. That happens only when someone is listening: the tag list is built inside the check of the instrument's `Enabled` or the span's existence, so the unsampled path allocates nothing. See [what tags cost](attributes.md#what-tags-cost) for spans and [`[MetricTagFromResult]`](attributes.md#metrictagfromresult) for metrics.
+Tags, when present, go into a `TagList` struct on the stack, never a `params` array or a dictionary, and the generator knows the tag names at compile time. A tag value is an `object?`, so a value-type tag value boxes; strings do not. That happens only when someone is listening: the tag list is built inside the check of the instrument's `Enabled` or the span's existence, so an unsampled call allocates nothing for it. The exception is `[Trace(TagsAtStart = true)]`, which hands the tags to `StartActivity` so the sampler can see them: with a listener on the source they are built, and value-typed ones boxed, before the sampler answers. See [what tags cost](attributes.md#what-tags-cost) for spans and [`[MetricTagFromResult]`](attributes.md#metrictagfromresult) for metrics.
 
 ## Head-to-head vs hand-written ActivitySource
 
@@ -177,8 +179,8 @@ Results are written to `benchmarks/ZeroAlloc.Telemetry.Benchmarks/BenchmarkDotNe
 
 ## When listeners ARE subscribed
 
-Once a sampler selects a span and an `ActivityListener.Sample` returns `AllData`, the Activity object is allocated by the BCL. That allocation is intrinsic to Activity itself — ZeroAlloc.Telemetry doesn't claim to eliminate it. The **unsampled** path, which dominates the aggregate workload in production, allocates only what the BCL's `StartActivity` allocates when it asks the sampler (48 B per call): the proxy adds nothing to it. With no listener on the source at all, the call allocates 0 B.
+Once a sampler selects a span and an `ActivityListener.Sample` returns `AllData`, the Activity object is allocated by the BCL. That allocation is intrinsic to Activity itself — ZeroAlloc.Telemetry doesn't claim to eliminate it. The **unsampled** path, which dominates the aggregate workload in production, allocates only what the BCL's `StartActivity` allocates when it asks the sampler (48 B per call): for the shapes the gates use, the proxy adds nothing to it. A `TagsAtStart` span with value-typed tag values adds their boxes. With no listener on the source at all, the call allocates 0 B.
 
 ## Aggregate impact
 
-For a service handling 10,000 req/s with instrumentation on every request, a reflection-based wrapper at ~1 KB/call allocates roughly 10 MB/s. At default GC settings this forces a Gen0 collection every ~250 ms. ZeroAlloc.Telemetry's proxy path takes this to 0 B/s with no listener, and to the 48 B per call of `StartActivity` (about 0.5 MB/s at that rate) with a tracer that samples every span out — collections are driven by the actual application workload, not the tracing overhead.
+For a service handling 10,000 req/s with instrumentation on every request, a reflection-based wrapper at ~1 KB/call allocates roughly 10 MB/s. At default GC settings this forces a Gen0 collection every ~250 ms. ZeroAlloc.Telemetry's proxy path takes this to 0 B/s with no listener, and to the 48 B per call of `StartActivity` (about 0.5 MB/s at that rate, for spans without value-typed `TagsAtStart` tags) with a tracer that samples every span out — collections are driven by the actual application workload, not the tracing overhead.

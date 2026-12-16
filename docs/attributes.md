@@ -935,7 +935,7 @@ Nothing, unless someone is listening.
 
 The generated call is `_activity?.SetTag(...)`. When no listener sampled the span, `StartActivity` returns null and the null-conditional operator skips the entire invocation — including evaluating the argument. Since `SetTag` takes `object?`, value-typed tags box; that boxing therefore only happens on spans that are actually being recorded.
 
-Sampling is the control: an unsampled call pays for neither the tag nor its boxing.
+Sampling is the control: an unsampled call pays for neither the tag nor its boxing. `TagsAtStart = true` is the exception: its tags go to `StartActivity` so the sampler can read them, which means they are built, and value-typed ones boxed, whenever a listener is on the source, before the sampler decides.
 
 ---
 
