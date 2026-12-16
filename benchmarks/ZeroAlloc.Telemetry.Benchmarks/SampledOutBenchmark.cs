@@ -12,7 +12,7 @@ namespace ZeroAlloc.Telemetry.Benchmarks;
 //
 // The baseline is a hand-written wrapper that starts the span first and returns the inner call
 // as is when the span is null and no instrument is enabled, the same shape the proxy has. The
-// naive wrapper is kept as a second row. Both sources use the listener below, which is removed in
+// naive wrapper is kept as a second row. All three sources use the listener below, which is removed in
 // the cleanup so it cannot reach another benchmark class run in the same process.
 [MemoryDiagnoser]
 [SimpleJob]
@@ -34,7 +34,11 @@ public class SampledOutBenchmark
     {
         _listener = new ActivityListener
         {
-            ShouldListenTo = static s => s.Name is "ZeroAlloc.Telemetry.Benchmarks" or "ZeroAlloc.Telemetry.Benchmarks.SampledOut",
+            // The proxy's source, the hand-written baseline's, and the naive wrapper's: every row
+            // consults the sampler, so none measures the no-listener case.
+            ShouldListenTo = static s => s.Name is "ZeroAlloc.Telemetry.Benchmarks"
+                or "ZeroAlloc.Telemetry.Benchmarks.SampledOut"
+                or "ZeroAlloc.Telemetry.Benchmarks.HandWritten",
             Sample = static (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.None,
         };
         ActivitySource.AddActivityListener(_listener);
