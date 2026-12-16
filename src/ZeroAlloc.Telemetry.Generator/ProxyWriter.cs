@@ -53,9 +53,12 @@ internal static class ProxyWriter
 
         for (var i = 0; i < model.Methods.Count; i++)
         {
-            WriteMethod(sb, model.Methods[i], i, fields);
+            var written = new StringBuilder();
+            WriteMethod(written, model.Methods[i], i, fields);
             if (HasStartTags(model.Methods[i]))
-                WriteStartTagsMethod(sb, model.Methods[i], i);
+                WriteStartTagsMethod(written, model.Methods[i], i);
+
+            sb.Append(ResolveNames(written.ToString(), model.Methods[i].Parameters));
         }
 
         if (model.Methods.Any(static m => m.ResultMetrics.Any(static r => r.Each is EachKind.Span or EachKind.Memory)))
@@ -64,7 +67,7 @@ internal static class ProxyWriter
         sb.AppendLine("}");
         for (var i = 0; i < model.ContainingTypes.Count; i++)
             sb.AppendLine("}");
-        return sb.ToString();
+        return ResolveNames(sb.ToString(), EquatableArray<ParameterModel>.Empty);
     }
 
     /// <summary>The comment, pragma, nullable context and usings every proxy file starts with.</summary>
@@ -77,7 +80,7 @@ internal static class ProxyWriter
         // then rethrows with a bare `throw;`. Nothing is swallowed, so the diagnostic is a
         // false positive; suppressing it here spares every adopter their own <NoWarn>.
         // File-scoped, so it cannot leak into consumer-authored code.
-        sb.AppendLine("#pragma warning disable EPC12 // catch reads _ex for error.type and the opt-in status message, then rethrows");
+        sb.AppendLine("#pragma warning disable EPC12 // catch reads \u0001_ex\u0002 for error.type and the opt-in status message, then rethrows");
         sb.AppendLine("#nullable enable");
         sb.AppendLine();
         sb.AppendLine("using System;");
@@ -277,9 +280,9 @@ internal static class ProxyWriter
         sb.AppendLine("        {");
         sb.AppendLine($"            {pending} = {inner};");
         sb.AppendLine("        }");
-        sb.AppendLine("        catch (Exception _ex)");
+        sb.AppendLine("        catch (Exception \u0001_ex\u0002)");
         sb.AppendLine("        {");
-        sb.AppendLine($"            {pending} = {faultCall}(_ex);");
+        sb.AppendLine($"            {pending} = {faultCall}(\u0001_ex\u0002);");
         sb.AppendLine("        }");
         sb.AppendLine();
 
@@ -300,8 +303,8 @@ internal static class ProxyWriter
             // once the call returns: the async core made it current in its own execution context,
             // and went back to the caller's when it first awaited. The core makes it current again
             // for itself, so what it records after an await sees the span.
-            sb.AppendLine("        if (_activity is not null)");
-            sb.AppendLine("            Activity.Current = _activity.Parent;");
+            sb.AppendLine("        if (\u0001_activity\u0002 is not null)");
+            sb.AppendLine("            Activity.Current = \u0001_activity\u0002.Parent;");
             sb.AppendLine();
         }
 
@@ -325,7 +328,7 @@ internal static class ProxyWriter
     {
         var caller = LocalName(method, CallerLocal);
         var dispose = LocalName(method, DisposeLocal);
-        sb.AppendLine("        Activity? _activity = null;");
+        sb.AppendLine("        Activity? \u0001_activity\u0002 = null;");
         sb.AppendLine("        if (_activitySource.HasListeners())");
         sb.AppendLine("        {");
         sb.AppendLine($"            var {caller} = Activity.Current;");
@@ -334,19 +337,19 @@ internal static class ProxyWriter
         WriteSpanStart(sb, method, index, null, Indent + "        ", listening: true);
         WriteSpanDecorations(sb, method, Indent + "        ");
         sb.AppendLine("            }");
-        sb.AppendLine("            catch (Exception _ex)");
+        sb.AppendLine("            catch (Exception \u0001_ex\u0002)");
         sb.AppendLine("            {");
         sb.AppendLine("                try");
         sb.AppendLine("                {");
-        sb.AppendLine("                    _activity?.Dispose();");
+        sb.AppendLine("                    \u0001_activity\u0002?.Dispose();");
         sb.AppendLine("                }");
         sb.AppendLine($"                catch (Exception {dispose})");
         sb.AppendLine("                {");
-        sb.AppendLine($"                    _ex = {dispose};");
+        sb.AppendLine($"                    \u0001_ex\u0002 = {dispose};");
         sb.AppendLine("                }");
         sb.AppendLine();
         sb.AppendLine($"                Activity.Current = {caller};");
-        sb.AppendLine($"                return {faultCall}(_ex);");
+        sb.AppendLine($"                return {faultCall}(\u0001_ex\u0002);");
         sb.AppendLine("            }");
         sb.AppendLine("        }");
         sb.AppendLine();
@@ -357,9 +360,9 @@ internal static class ProxyWriter
     {
         var arguments = new List<string> { LocalName(method, PendingLocal) };
         if (method.TraceName is not null)
-            arguments.Add("_activity");
+            arguments.Add("\u0001_activity\u0002");
         if (method.Histogram is not null)
-            arguments.Add("_sw");
+            arguments.Add("\u0001_sw\u0002");
         arguments.AddRange(CarriedParameters(method).Select(p => Id(p.Name)));
         return arguments;
     }
@@ -369,9 +372,9 @@ internal static class ProxyWriter
     {
         var parameters = new List<string> { $"{method.ReturnType} {LocalName(method, PendingLocal)}" };
         if (method.TraceName is not null)
-            parameters.Add("Activity? _activity");
+            parameters.Add("Activity? \u0001_activity\u0002");
         if (method.Histogram is not null)
-            parameters.Add("long _sw");
+            parameters.Add("long \u0001_sw\u0002");
         parameters.AddRange(CarriedParameters(method).Select(p => $"{p.Type} {Id(p.Name)}"));
         return parameters;
     }
@@ -394,7 +397,7 @@ internal static class ProxyWriter
         var faultCall = fault + method.TypeParameters;
         var body = new StringBuilder();
         if (method.TraceName is not null)
-            body.AppendLine($"        using var {LocalName(method, SpanLocal)} = _activity;");
+            body.AppendLine($"        using var {LocalName(method, SpanLocal)} = \u0001_activity\u0002;");
         WriteInstrumentedBody(body, method, string.Empty, fields, pending: LocalName(method, PendingLocal), completedFault: faultCall);
 
         sb.AppendLine();
@@ -409,16 +412,16 @@ internal static class ProxyWriter
         }
 
         sb.AppendLine("        }");
-        sb.AppendLine("        catch (Exception _ex)");
+        sb.AppendLine("        catch (Exception \u0001_ex\u0002)");
         sb.AppendLine("        {");
         if (method.TraceName is not null)
         {
-            sb.AppendLine("            if (_activity is not null)");
-            sb.AppendLine("                Activity.Current = _activity.Parent;");
+            sb.AppendLine("            if (\u0001_activity\u0002 is not null)");
+            sb.AppendLine("                Activity.Current = \u0001_activity\u0002.Parent;");
             sb.AppendLine();
         }
 
-        sb.AppendLine($"            return {faultCall}(_ex);");
+        sb.AppendLine($"            return {faultCall}(\u0001_ex\u0002);");
         sb.AppendLine("        }");
         sb.AppendLine("    }");
     }
@@ -426,6 +429,67 @@ internal static class ProxyWriter
     /// <summary>The sync twin of an awaitable method's async core; see <see cref="WriteCompletedPath"/>.</summary>
     private static string CompletedMethodName(MethodModel method, int index) =>
         $"_done_{method.Name}_{index.ToString(CultureInfo.InvariantCulture)}";
+
+    // The locals every method has are written between these two characters, as in
+    // U+0001 _activity U+0002, and a name that ends in an asterisk is a prefix that is followed by a
+    // number or a parameter name. ResolveNames turns each into an identifier no parameter of the
+    // method has, so an interface whose parameter is called _activity or _result still compiles.
+    // The characters cannot occur in the C# the proxy is made of.
+    private const char NameStart = '\u0001';
+    private const char NameEnd = '\u0002';
+
+    private static string ResolveNames(string text, EquatableArray<ParameterModel> parameters)
+    {
+        if (text.IndexOf(NameStart) < 0)
+            return text;
+
+        var sb = new StringBuilder(text.Length);
+        var position = 0;
+        while (position < text.Length)
+        {
+            var start = text.IndexOf(NameStart, position);
+            var end = start < 0 ? -1 : text.IndexOf(NameEnd, start + 1);
+            if (end < 0)
+            {
+                sb.Append(text, position, text.Length - position);
+                break;
+            }
+
+            sb.Append(text, position, start - position);
+            var token = text.Substring(start + 1, end - start - 1);
+            var prefix = token.Length > 0 && token[token.Length - 1] == '*';
+            sb.Append(FreeName(prefix ? token.Substring(0, token.Length - 1) : token, prefix, parameters));
+            position = end + 1;
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// The name, or the name with underscores appended until no parameter is called it, or, for a
+    /// prefix, starts with it.
+    /// </summary>
+    private static string FreeName(string name, bool prefix, EquatableArray<ParameterModel> parameters)
+    {
+        for (var extra = 0; ; extra++)
+        {
+            var candidate = extra == 0 ? name : name + new string('_', extra);
+            var taken = false;
+            foreach (var parameter in parameters)
+            {
+                if (prefix
+                    ? parameter.Name.StartsWith(candidate, StringComparison.Ordinal)
+                    : string.Equals(parameter.Name, candidate, StringComparison.Ordinal))
+                {
+                    taken = true;
+                    break;
+                }
+            }
+
+            if (!taken)
+                return candidate;
+        }
+    }
 
     // Locals and parameters the awaitable path adds to a method. Each is checked against the
     // method's own parameters by LocalName, and reserved against metric fields in MetricFieldTable.
@@ -557,13 +621,13 @@ internal static class ProxyWriter
             // The public method put the caller's span back. What the core records after its first
             // await runs in the core's own execution context, where the span is current again,
             // as it was when the core started the span itself.
-            sb.AppendLine("        if (_activity is not null)");
-            sb.AppendLine("            Activity.Current = _activity;");
+            sb.AppendLine("        if (\u0001_activity\u0002 is not null)");
+            sb.AppendLine("            Activity.Current = \u0001_activity\u0002;");
             sb.AppendLine();
         }
 
         if (method.TraceName is not null)
-            sb.AppendLine($"        using var {LocalName(method, SpanLocal)} = _activity;");
+            sb.AppendLine($"        using var {LocalName(method, SpanLocal)} = \u0001_activity\u0002;");
         WriteInstrumentedBody(sb, method, string.Empty, fields, pending: LocalName(method, PendingLocal));
         sb.AppendLine("    }");
     }
@@ -619,9 +683,9 @@ internal static class ProxyWriter
         sb.AppendLine($"{indent}{{");
         sb.AppendLine($"{indent}    return {innerCall};");
         sb.AppendLine($"{indent}}}");
-        sb.AppendLine($"{indent}catch (Exception _ex)");
+        sb.AppendLine($"{indent}catch (Exception \u0001_ex\u0002)");
         sb.AppendLine($"{indent}{{");
-        sb.AppendLine($"{indent}    return {fault}(_ex);");
+        sb.AppendLine($"{indent}    return {fault}(\u0001_ex\u0002);");
         sb.AppendLine($"{indent}}}");
     }
 
@@ -635,10 +699,10 @@ internal static class ProxyWriter
     private static void WriteFaultMethod(StringBuilder sb, MethodModel method, string name)
     {
         sb.AppendLine();
-        WriteSignature(sb, method, "private static async ", name, "Exception _ex");
+        WriteSignature(sb, method, "private static async ", name, "Exception \u0001_ex\u0002");
         sb.AppendLine("    {");
         sb.AppendLine("        await global::System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(false);");
-        sb.AppendLine("        global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(_ex);");
+        sb.AppendLine("        global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(\u0001_ex\u0002);");
         if (!method.ReturnsVoid)
             sb.AppendLine("        return default!;");
         sb.AppendLine("    }");
@@ -672,7 +736,7 @@ internal static class ProxyWriter
     /// reads the clock neither now nor when it ends: the record is behind <c>_sw != 0</c>.
     /// </summary>
     private static string StopwatchStart(MethodModel method, MetricFieldTable fields) =>
-        $"        var _sw = {fields.FieldFor(method.Histogram!)}.Enabled ? Stopwatch.GetTimestamp() : 0;";
+        $"        var \u0001_sw\u0002 = {fields.FieldFor(method.Histogram!)}.Enabled ? Stopwatch.GetTimestamp() : 0;";
 
     /// <summary>
     /// True when nothing would observe the call: the span, for a traced method, was not started
@@ -685,7 +749,7 @@ internal static class ProxyWriter
     {
         var checks = new List<string>();
         if (method.TraceName is not null)
-            checks.Add("_activity is null");
+            checks.Add("\u0001_activity\u0002 is null");
 
         if (method.Count is { } count)
             checks.Add($"!{fields.FieldFor(count)}.Enabled");
@@ -724,7 +788,7 @@ internal static class ProxyWriter
             ? SpanNameField(method, index)
             : Literal(method.TraceName!);
         var trace = method.Trace;
-        var target = declaration is null ? "_activity" : declaration + " _activity";
+        var target = declaration is null ? "\u0001_activity\u0002" : declaration + " \u0001_activity\u0002";
 
         if (HasStartTags(method))
         {
@@ -762,11 +826,11 @@ internal static class ProxyWriter
         if (trace?.DisplayName is { } displayName)
         {
             // Composed only for a sampled span, so an unsampled call builds no string.
-            sb.AppendLine($"{indent}if (_activity is not null)");
+            sb.AppendLine($"{indent}if (\u0001_activity\u0002 is not null)");
             sb.AppendLine($"{indent}{{");
             foreach (var copy in trace.DisplayNameCopies)
                 sb.AppendLine($"{indent}    {copy}");
-            sb.AppendLine($"{indent}    _activity.DisplayName = {displayName};");
+            sb.AppendLine($"{indent}    \u0001_activity\u0002.DisplayName = {displayName};");
             sb.AppendLine($"{indent}}}");
         }
 
@@ -793,7 +857,7 @@ internal static class ProxyWriter
         // Constants first: they identify which implementation is running, so they are the
         // most useful thing present if a sampler inspects tags at ActivityStarted.
         foreach (var constant in method.ConstantTags)
-            sb.AppendLine($"{indent}_activity?.SetTag({Literal(constant.TagName)}, {constant.Literal});");
+            sb.AppendLine($"{indent}\u0001_activity\u0002?.SetTag({Literal(constant.TagName)}, {constant.Literal});");
 
         foreach (var p in method.Parameters)
         {
@@ -807,7 +871,7 @@ internal static class ProxyWriter
                 var source = Id(p.Name);
                 if (tag.NeedsCopy)
                 {
-                    source = $"_tag_{p.Name}";
+                    source = $"\u0001_tag_*\u0002{p.Name}";
                     if (!copied)
                         sb.AppendLine($"{indent}var {source} = {Id(p.Name)};");
                     copied = true;
@@ -817,7 +881,7 @@ internal static class ProxyWriter
                     ? source + suffix
                     : source;
 
-                sb.AppendLine($"{indent}_activity?.SetTag({Literal(tag.TagName)}, {access});");
+                sb.AppendLine($"{indent}\u0001_activity\u0002?.SetTag({Literal(tag.TagName)}, {access});");
             }
         }
     }
@@ -858,12 +922,12 @@ internal static class ProxyWriter
         foreach (var clause in method.ConstraintClauses)
             sb.AppendLine($"        {clause}");
         sb.AppendLine("    {");
-        sb.AppendLine("        var _startTags = new TagList();");
+        sb.AppendLine("        var \u0001_startTags\u0002 = new TagList();");
 
         foreach (var constant in method.ConstantTags)
         {
             if (!string.Equals(constant.Literal, "null", StringComparison.Ordinal))
-                sb.AppendLine($"        _startTags.Add({Literal(constant.TagName)}, {constant.Literal});");
+                sb.AppendLine($"        \u0001_startTags\u0002.Add({Literal(constant.TagName)}, {constant.Literal});");
         }
 
         var n = 0;
@@ -874,18 +938,18 @@ internal static class ProxyWriter
                 var access = Id(p.Name) + (tag.AccessSuffix ?? string.Empty);
                 if (tag.CanBeNull)
                 {
-                    var local = "_startTag" + (n++).ToString(CultureInfo.InvariantCulture);
+                    var local = "\u0001_startTag*\u0002" + (n++).ToString(CultureInfo.InvariantCulture);
                     sb.AppendLine($"        if ({access} is {{ }} {local})");
-                    sb.AppendLine($"            _startTags.Add({Literal(tag.TagName)}, {local});");
+                    sb.AppendLine($"            \u0001_startTags\u0002.Add({Literal(tag.TagName)}, {local});");
                 }
                 else
                 {
-                    sb.AppendLine($"        _startTags.Add({Literal(tag.TagName)}, {access});");
+                    sb.AppendLine($"        \u0001_startTags\u0002.Add({Literal(tag.TagName)}, {access});");
                 }
             }
         }
 
-        sb.AppendLine("        return _startTags;");
+        sb.AppendLine("        return \u0001_startTags\u0002;");
         sb.AppendLine("    }");
     }
 
@@ -909,7 +973,7 @@ internal static class ProxyWriter
         if (method.ReturnsVoid)
             sb.AppendLine($"            {callExpr};");
         else
-            sb.AppendLine($"            var _result = {callExpr};");
+            sb.AppendLine($"            var \u0001_result\u0002 = {callExpr};");
 
         // Tags and result-driven instruments read the result, so they come first and share one
         // null-state copy. [Count] and [Histogram] follow, guarded when they have a When. Each
@@ -918,7 +982,7 @@ internal static class ProxyWriter
         if (!method.ReturnsVoid)
             WriteResultReads(sb, method, fields, ref tagLists);
 
-        var root = method.ResultCanBeNull ? "_tagged" : "_result";
+        var root = method.ResultCanBeNull ? "\u0001_tagged\u0002" : "\u0001_result\u0002";
 
         if (method.Count is { } count)
         {
@@ -936,7 +1000,7 @@ internal static class ProxyWriter
         if (completedFault is not null)
             sb.AppendLine($"            return {CompletedReturn(method, pending!)};");
         else if (!method.ReturnsVoid)
-            sb.AppendLine("            return _result;");
+            sb.AppendLine("            return \u0001_result\u0002;");
 
         sb.AppendLine("        }");
         WriteCatchBlock(sb, method, fields, ref tagLists, completedFault: completedFault);
@@ -950,7 +1014,7 @@ internal static class ProxyWriter
     private static string CompletedReturn(MethodModel method, string pending) => method.Awaitable switch
     {
         AwaitableKind.ValueTask => "default",
-        AwaitableKind.ValueTaskOfT => "new(_result)",
+        AwaitableKind.ValueTaskOfT => "new(\u0001_result\u0002)",
         _ => pending,
     };
 
@@ -979,9 +1043,9 @@ internal static class ProxyWriter
             && (method.Trace?.ErrorGuard is not null || NeedsResultCopy(method, tags));
 
         if (needsCopy)
-            sb.AppendLine("            var _tagged = _result;");
+            sb.AppendLine("            var \u0001_tagged\u0002 = \u0001_result\u0002;");
 
-        var root = method.ResultCanBeNull ? "_tagged" : "_result";
+        var root = method.ResultCanBeNull ? "\u0001_tagged\u0002" : "\u0001_result\u0002";
 
         foreach (var tag in tags)
             WriteResultTag(sb, tag, root);
@@ -990,8 +1054,8 @@ internal static class ProxyWriter
         if (method.Trace?.ErrorGuard is { } errorGuard)
         {
             var description = method.Trace.ErrorDescription is { } d ? ", " + root + d : string.Empty;
-            sb.AppendLine($"            if (_activity is not null && {root}{errorGuard})");
-            sb.AppendLine($"                _activity.SetStatus(ActivityStatusCode.Error{description});");
+            sb.AppendLine($"            if (\u0001_activity\u0002 is not null && {root}{errorGuard})");
+            sb.AppendLine($"                \u0001_activity\u0002.SetStatus(ActivityStatusCode.Error{description});");
         }
 
         for (var i = 0; i < method.ResultMetrics.Count; i++)
@@ -1011,7 +1075,7 @@ internal static class ProxyWriter
         // No member records the result itself: no member access, so no null test and no
         // effect on _result's null-state. Otherwise the generator resolved the path, choosing
         // the operator for every segment, and reported ZTEL007 instead where it could not.
-        var access = string.IsNullOrEmpty(tag.Member) ? "_result" : root + tag.AccessSuffix;
+        var access = string.IsNullOrEmpty(tag.Member) ? "\u0001_result\u0002" : root + tag.AccessSuffix;
 
         if (tag.GuardExpression is { } guard)
         {
@@ -1019,11 +1083,11 @@ internal static class ProxyWriter
             // cannot: `?.` protects against a null result, not against a result whose value is
             // unset. Reading Value on a failed Result is meaningless at best and throws at worst.
             sb.AppendLine($"            if ({root}{guard})");
-            sb.AppendLine($"                _activity?.SetTag({Literal(tag.TagName)}, {access});");
+            sb.AppendLine($"                \u0001_activity\u0002?.SetTag({Literal(tag.TagName)}, {access});");
         }
         else
         {
-            sb.AppendLine($"            _activity?.SetTag({Literal(tag.TagName)}, {access});");
+            sb.AppendLine($"            \u0001_activity\u0002?.SetTag({Literal(tag.TagName)}, {access});");
         }
     }
 
@@ -1044,7 +1108,7 @@ internal static class ProxyWriter
         string value;
         if (metric.ValueCanBeNull)
         {
-            var local = "_read" + index.ToString(CultureInfo.InvariantCulture);
+            var local = "\u0001_read*\u0002" + index.ToString(CultureInfo.InvariantCulture);
             var test = $"{access} is {{ }} {local}";
             condition = guard is null ? test : $"{guard} && {test}";
             value = local;
@@ -1130,7 +1194,7 @@ internal static class ProxyWriter
         // A timed measurement records only a call that was timed: the stopwatch starts only while
         // the instrument is enabled, so a call nothing records neither reads the clock at the start
         // nor computes the elapsed time at the end.
-        var enabled = timed ? "_sw != 0 && " + field + ".Enabled" : field + ".Enabled";
+        var enabled = timed ? "\u0001_sw\u0002 != 0 && " + field + ".Enabled" : field + ".Enabled";
         if (tags is null)
         {
             WriteUntaggedMeasurement(sb, metric, field, value, condition, timed, index);
@@ -1138,14 +1202,14 @@ internal static class ProxyWriter
         }
 
         var listIndex = (tagLists++).ToString(CultureInfo.InvariantCulture);
-        var list = "_metricTags" + listIndex;
+        var list = "\u0001_metricTags*\u0002" + listIndex;
 
         sb.AppendLine($"            if ({(condition is null ? enabled : enabled + " && " + condition)})");
         sb.AppendLine("            {");
         sb.AppendLine($"                var {list} = new TagList();");
 
         for (var k = 0; k < tags.Count; k++)
-            WriteMetricTag(sb, tags[k], list, $"_metricTag{listIndex}_{k.ToString(CultureInfo.InvariantCulture)}", root);
+            WriteMetricTag(sb, tags[k], list, $"\u0001_metricTag*\u0002{listIndex}_{k.ToString(CultureInfo.InvariantCulture)}", root);
 
         if (addErrorType)
             sb.AppendLine($"                {list}.Add({Literal(ErrorTypeTag)}, {ErrorTypeValue});");
@@ -1162,7 +1226,7 @@ internal static class ProxyWriter
             condition = condition is null ? field + ".Enabled" : field + ".Enabled && " + condition;
 
         if (timed)
-            condition = condition is null ? "_sw != 0" : "_sw != 0 && " + condition;
+            condition = condition is null ? "\u0001_sw\u0002 != 0" : "\u0001_sw\u0002 != 0 && " + condition;
 
         if (condition is null)
         {
@@ -1206,11 +1270,11 @@ internal static class ProxyWriter
                 return;
 
             case EachKind.Enumerable:
-                var element = "_each" + index.ToString(CultureInfo.InvariantCulture);
+                var element = "\u0001_each*\u0002" + index.ToString(CultureInfo.InvariantCulture);
                 sb.AppendLine($"{indent}foreach (var {element} in {value})");
                 if (metric.ElementCanBeNull)
                 {
-                    var bound = "_eachValue" + index.ToString(CultureInfo.InvariantCulture);
+                    var bound = "\u0001_eachValue*\u0002" + index.ToString(CultureInfo.InvariantCulture);
                     sb.AppendLine($"{indent}    if ({element} is {{ }} {bound})");
                     sb.AppendLine($"{indent}        {field}.{operation}({Cast(metric, bound)}{tagArgument});");
                 }
@@ -1244,19 +1308,19 @@ internal static class ProxyWriter
     {
         var operation = metric.Kind == MetricKind.Counter ? "Add" : "Record";
         var n = index.ToString(CultureInfo.InvariantCulture);
-        var each = "_each" + n;
+        var each = "\u0001_each*\u0002" + n;
         var element = each;
         var conditions = new List<string>();
         if (metric.ElementCanBeNull)
         {
-            element = "_eachElement" + n;
+            element = "\u0001_eachElement*\u0002" + n;
             conditions.Add($"{each} is {{ }} {element}");
         }
 
         var number = element + metric.ElementValueAccess;
         if (metric.ElementValueCanBeNull)
         {
-            number = "_eachValue" + n;
+            number = "\u0001_eachValue*\u0002" + n;
             conditions.Add($"{element}{metric.ElementValueAccess} is {{ }} {number}");
         }
 
@@ -1281,10 +1345,10 @@ internal static class ProxyWriter
         }
         else
         {
-            var kept = "_eachTags" + n;
+            var kept = "\u0001_eachTags*\u0002" + n;
             sb.AppendLine($"{body}var {kept} = {list}.Count;");
             for (var k = 0; k < elementTags.Count; k++)
-                WriteElementTag(sb, body, elementTags[k], list, element, $"_eachTag{n}_{k.ToString(CultureInfo.InvariantCulture)}");
+                WriteElementTag(sb, body, elementTags[k], list, element, $"\u0001_eachTag*\u0002{n}_{k.ToString(CultureInfo.InvariantCulture)}");
 
             sb.AppendLine($"{body}{field}.{operation}({measured}, in {list});");
             sb.AppendLine($"{body}while ({list}.Count > {kept})");
@@ -1352,7 +1416,7 @@ internal static class ProxyWriter
 
     /// <summary>The elapsed time of the call, in the histogram's unit.</summary>
     private static string Elapsed(MetricModel histogram) =>
-        "Stopwatch.GetElapsedTime(_sw)." + histogram.ElapsedMember;
+        "Stopwatch.GetElapsedTime(\u0001_sw\u0002)." + histogram.ElapsedMember;
 
     /// <summary>
     /// The exception path: the span is marked failed and the unguarded histogram records the call,
@@ -1376,17 +1440,17 @@ internal static class ProxyWriter
         // Declaring the variable when nothing reads it raises CS0168 in the generated file, and
         // that fails every consumer building with TreatWarningsAsErrors.
         sb.AppendLine(method.TraceName is not null || histogram is not null || completedFault is not null
-            ? "        catch (Exception _ex)"
+            ? "        catch (Exception \u0001_ex\u0002)"
             : "        catch (Exception)");
         sb.AppendLine("        {");
 
         if (method.TraceName is not null)
         {
-            sb.AppendLine($"            _activity?.SetTag({Literal(ErrorTypeTag)}, {ErrorTypeValue});");
+            sb.AppendLine($"            \u0001_activity\u0002?.SetTag({Literal(ErrorTypeTag)}, {ErrorTypeValue});");
             // The message can carry request or response content, so it is opt-in.
             sb.AppendLine(method.Trace is { IncludeExceptionDescription: true }
-                ? "            _activity?.SetStatus(ActivityStatusCode.Error, _ex.Message);"
-                : "            _activity?.SetStatus(ActivityStatusCode.Error);");
+                ? "            \u0001_activity\u0002?.SetStatus(ActivityStatusCode.Error, \u0001_ex\u0002.Message);"
+                : "            \u0001_activity\u0002?.SetStatus(ActivityStatusCode.Error);");
         }
 
         if (histogram is not null)
@@ -1397,9 +1461,9 @@ internal static class ProxyWriter
 
         // A span not declared with using is disposed here, since nothing else will end it.
         if (disposeSpan && method.TraceName is not null)
-            sb.AppendLine("            _activity?.Dispose();");
+            sb.AppendLine("            \u0001_activity\u0002?.Dispose();");
 
-        sb.AppendLine(completedFault is null ? "            throw;" : $"            return {completedFault}(_ex);");
+        sb.AppendLine(completedFault is null ? "            throw;" : $"            return {completedFault}(\u0001_ex\u0002);");
         sb.AppendLine("        }");
     }
 
@@ -1428,11 +1492,11 @@ internal static class ProxyWriter
             : $"        catch (OperationCanceledException {LocalName(method, OceLocal)}) when ({string.Join(" || ", tokens)})");
         sb.AppendLine("        {");
         if (method.TraceName is not null)
-            sb.AppendLine($"            _activity?.SetTag({Literal(CancelledTag)}, true);");
+            sb.AppendLine($"            \u0001_activity\u0002?.SetTag({Literal(CancelledTag)}, true);");
         if (histogram is not null)
             WriteMeasurement(sb, method, histogram, fields, null, Elapsed(histogram), root: null, ref tagLists, timed: true);
         if (disposeSpan && method.TraceName is not null)
-            sb.AppendLine("            _activity?.Dispose();");
+            sb.AppendLine("            \u0001_activity\u0002?.Dispose();");
         sb.AppendLine(completedFault is null ? "            throw;" : $"            return {completedFault}({LocalName(method, OceLocal)});");
         sb.AppendLine("        }");
     }
@@ -1447,7 +1511,7 @@ internal static class ProxyWriter
     private const string ErrorTypeTag = "error.type";
 
     /// <summary>The <c>error.type</c> value on the exception path: the exception's full type name.</summary>
-    private const string ErrorTypeValue = "_ex.GetType().FullName";
+    private const string ErrorTypeValue = "\u0001_ex\u0002.GetType().FullName";
 
     /// <summary>Forwards a synchronous call that has no instruments.</summary>
     private static void WritePassthroughBody(StringBuilder sb, MethodModel method, string argList, string extraIndent = "")

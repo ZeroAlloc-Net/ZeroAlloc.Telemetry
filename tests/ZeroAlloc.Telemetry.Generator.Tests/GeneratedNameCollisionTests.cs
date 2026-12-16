@@ -35,6 +35,44 @@ public class GeneratedNameCollisionTests
         }
         """;
 
+    // Parameters named like the locals every method had before the awaitable path: the span, the
+    // timestamp, the catch variable, the result and its copy, the start tags and their locals.
+    // The result is a class so that its member reads go through the copy.
+    private const string OlderNamesSource = """
+        using ZeroAlloc.Telemetry;
+        using System.Threading;
+        using System.Threading.Tasks;
+
+        public sealed class Reply { public string? Model { get; set; } public int Tokens { get; set; } }
+
+        [Instrument("MyApp.Older")]
+        public interface IOlder
+        {
+            [Trace("older.traced")]
+            [TraceTagFromResult("model", "Model")]
+            [Histogram("older.duration")]
+            [MetricTagFromResult("model", "Model")]
+            Task<Reply?> TracedAsync(
+                string _activity, long _sw, int _ex, int _result, int _tagged, string _startTags,
+                [TraceTag("t", "Length")] string _tag_x, int _read0, int _each0, int _metricTags0, int _startTag0,
+                CancellationToken ct);
+
+            [Trace("older.tagged", TagsAtStart = true)]
+            [Histogram("older.tagged.duration")]
+            ValueTask<Reply?> TaggedAsync(
+                [TraceTag("a")] string _activity, [TraceTag("b")] long _sw, int _ex, int _result, int _startTags,
+                [TraceTag("c")] int _startTag0, CancellationToken ct);
+
+            [Trace("older.sync")]
+            [Histogram("older.sync.duration")]
+            Reply? Sync(string _activity, long _sw, int _ex, int _result, int _tagged);
+
+            [Trace("older.split")]
+            [Histogram("older.split.duration")]
+            Task SplitAsync(string _activity, long _sw, int _ex, int _result, out int shard);
+        }
+        """;
+
     // Metric names whose fields would be named like a generated local or method. The first method
     // of the interface is RunAsync, so its completed path is _done_RunAsync_0.
     private const string MetricSource = """
@@ -70,6 +108,10 @@ public class GeneratedNameCollisionTests
     [Fact]
     public void ParametersNamedLikeGeneratedLocals_Compile()
         => AssertCompiles(ParameterSource);
+
+    [Fact]
+    public void ParametersNamedLikeOlderGeneratedLocals_Compile()
+        => AssertCompiles(OlderNamesSource);
 
     [Fact]
     public void MetricNamesThatSanitizeToGeneratedNames_Compile()
