@@ -11,8 +11,9 @@ Put `[Instrument]` on an interface and get OpenTelemetry spans and metrics for e
 
 ## Why ZeroAlloc.Telemetry
 
-- **0 B per call when nothing listens**, the common production case after sampling. Tests assert it for `Task`, `ValueTask` and `ValueTask<T>` methods, tagged metrics included.
-- **7.5× faster than a straightforward hand-written `ActivitySource` + `Meter` wrapper** with no listener attached, measured in the same run: the proxy skips the instrumented path entirely until something subscribes.
+- **0 B per call when nothing listens**: no listener on the source and no enabled instrument. Tests assert it for `Task`, `ValueTask`, `ValueTask<T>` and `Task<T>` methods, tagged metrics included.
+- **A tracer that drops every span costs 48 B per call, and the proxy adds nothing to it.** Those 48 B are what `ActivitySource.StartActivity` allocates inside the BCL whenever a listener's sampler is consulted, even when it answers `None`. The proxy starts the span first and, when it is null and no instrument is enabled, returns the inner task as is. Tests assert it for `Task`, `ValueTask`, `ValueTask<T>`, `Task<T>` and the `out`/`ref` shape, on spans without `TagsAtStart`. With `TagsAtStart = true` the tags are built before the sampler answers, so a value-typed tag value, an `int` parameter for instance, is boxed on every call; that allocation is not part of the 48 B and no test pins it.
+- **With a meter listener, a call whose inner task has already completed allocates nothing.** A pending inner task costs the async core's state machine, which the tests pin. The tested methods have no metric tags or string-valued ones; a value-typed metric tag, a `bool` or an `int`, is boxed each time the measurement is recorded, which the tests do not pin.
 - **Works under NativeAOT and trimming.** Plain generated code over BCL `ActivitySource` and `Meter`, no reflection and no `params object[]`; CI publishes a NativeAOT app.
 - **Mistakes surface at compile time.** A result member that is not numeric, or a metric attribute on an interface without `[Instrument]`, is a compiler diagnostic.
 
@@ -74,15 +75,18 @@ In an application, register the proxy in DI in place of the implementation, and 
 
 ## Performance
 
-No listener attached, the production case after sampling. .NET 10.0.13, BenchmarkDotNet v0.15.8. Time is relative to the uninstrumented call in the same run; allocations are exact.
+Measured 2026-12-15 on an Intel Core i9-12900HK laptop, Windows 11, .NET 10.0.16, BenchmarkDotNet 0.15.8, three launches. Allocations are exact; speed is a same-run ratio, with the proxy as 1.00.
 
-| Method | Time vs direct call | Allocated |
-|---|---:|---:|
-| Direct call, no instrumentation | 1× | 0 B |
-| Hand-written `ActivitySource` + `Counter` + `Histogram` | 60.6× | 0 B |
-| **ZA.Telemetry generated proxy** | **8.1×** | **0 B** |
+| Situation | Method | Time vs ZA proxy | Launch range | Allocated |
+|---|---|---:|---:|---:|
+| No listener | Hand-written wrapper, always `async` (naive) | 4.59× | 4.56–4.60 | 0 B |
+| No listener | **ZA.Telemetry generated proxy** | **1.00** | | **0 B** |
+| Tracer drops every span | Hand-written wrapper, always `async` (naive) | 2.82× | 2.69–3.05 | not measured |
+| Tracer drops every span | **ZA.Telemetry generated proxy** | **1.00** | | **48 B** |
 
-Neither wrapper allocates. The hand-written version still runs its `async` state machine, takes timestamps and calls instruments nobody listens to; the proxy checks for listeners and hands back the inner task as is. Hand-written code can do the same, but every method has to remember to. Methodology: [docs/performance.md](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/blob/main/docs/performance.md).
+With a tracer whose sampler drops every span, the 48 B are `ActivitySource.StartActivity` itself, which allocates them whenever a listener is subscribed. The proxy adds nothing to it.
+
+The naive wrapper always runs its `async` state machine, takes timestamps and calls instruments nobody listens to, so it is not the fair comparison: a hand-written wrapper with the same early return as the proxy is. With no listener that wrapper takes about a nanosecond, too short to give a ratio worth publishing, so it is not in the table; the proxy takes several times as long as it. Methodology and the commands to run: [docs/performance.md](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/blob/main/docs/performance.md).
 
 ## Learn more
 

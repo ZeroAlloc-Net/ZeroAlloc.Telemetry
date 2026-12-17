@@ -19,48 +19,136 @@ internal sealed class OrderServiceInstrumented : IOrderService
 
     public global::System.Threading.Tasks.ValueTask<string> CreateOrderAsync(string orderId, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners() && !_orders_created.Enabled && !_order_create_ms.Enabled)
+        Activity? _activity = null;
+        if (OrderServiceInstrumented._activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = OrderServiceInstrumented._activitySource.StartActivity("order.create");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_CreateOrderAsync_0(_ex);
+            }
+        }
+
+        if (_activity is null && !OrderServiceInstrumented._orders_created.Enabled && !OrderServiceInstrumented._order_create_ms.Enabled)
         {
             try
             {
-                return _inner.CreateOrderAsync(orderId, ct);
+                return this._inner.CreateOrderAsync(orderId, ct);
             }
             catch (Exception _ex)
             {
                 return _fault_CreateOrderAsync_0(_ex);
             }
         }
-        return _core_CreateOrderAsync_0(orderId, ct);
-    }
 
-    private async global::System.Threading.Tasks.ValueTask<string> _core_CreateOrderAsync_0(string orderId, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("order.create");
-        var _sw = Stopwatch.GetTimestamp();
+        var _sw = OrderServiceInstrumented._order_create_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
+        global::System.Threading.Tasks.ValueTask<string> _pending;
         try
         {
-            var _result = await _inner.CreateOrderAsync(orderId, ct).ConfigureAwait(false);
-            _orders_created.Add(1);
-            _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+            _pending = this._inner.CreateOrderAsync(orderId, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_CreateOrderAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_CreateOrderAsync_0(_pending, _activity, _sw, orderId, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        return _core_CreateOrderAsync_0(_pending, _activity, _sw, orderId, ct);
+    }
+
+    private async global::System.Threading.Tasks.ValueTask<string> _core_CreateOrderAsync_0(global::System.Threading.Tasks.ValueTask<string> _pending, Activity? _activity, long _sw, string orderId, global::System.Threading.CancellationToken ct)
+    {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
+            OrderServiceInstrumented._orders_created.Add(1);
+            if (_sw != 0)
+                OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             _activity?.SetTag("cancelled", true);
-            _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+            if (_sw != 0)
+                OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             throw;
         }
         catch (Exception _ex)
         {
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
-            if (_order_create_ms.Enabled)
+            if (_sw != 0 && OrderServiceInstrumented._order_create_ms.Enabled)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
             }
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.ValueTask<string> _done_CreateOrderAsync_0(global::System.Threading.Tasks.ValueTask<string> _pending, Activity? _activity, long _sw, string orderId, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            using var _span = _activity;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                OrderServiceInstrumented._orders_created.Add(1);
+                if (_sw != 0)
+                    OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return new(_result);
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                if (_sw != 0)
+                    OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _fault_CreateOrderAsync_0(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                if (_sw != 0 && OrderServiceInstrumented._order_create_ms.Enabled)
+                {
+                    var _metricTags0 = new TagList();
+                    _metricTags0.Add("error.type", _ex.GetType().FullName);
+                    OrderServiceInstrumented._order_create_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                }
+                return _fault_CreateOrderAsync_0(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
+            return _fault_CreateOrderAsync_0(_ex);
         }
     }
 

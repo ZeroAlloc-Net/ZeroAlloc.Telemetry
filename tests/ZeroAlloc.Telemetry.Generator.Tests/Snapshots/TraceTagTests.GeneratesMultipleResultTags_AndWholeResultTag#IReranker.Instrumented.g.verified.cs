@@ -17,26 +17,70 @@ internal sealed class RerankerInstrumented : IReranker
 
     public global::System.Threading.Tasks.Task<global::RerankOutcome> RerankAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        Activity? _activity = null;
+        if (RerankerInstrumented._activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = RerankerInstrumented._activitySource.StartActivity("rerank.run");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_RerankAsync_0(_ex);
+            }
+        }
+
+        if (_activity is null)
         {
             try
             {
-                return _inner.RerankAsync(ct);
+                return this._inner.RerankAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_RerankAsync_0(_ex);
             }
         }
-        return _core_RerankAsync_0(ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<global::RerankOutcome> _core_RerankAsync_0(global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("rerank.run");
+        global::System.Threading.Tasks.Task<global::RerankOutcome> _pending;
         try
         {
-            var _result = await _inner.RerankAsync(ct).ConfigureAwait(false);
+            _pending = this._inner.RerankAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_RerankAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_RerankAsync_0(_pending, _activity, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        return _core_RerankAsync_0(_pending, _activity, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<global::RerankOutcome> _core_RerankAsync_0(global::System.Threading.Tasks.Task<global::RerankOutcome> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             var _tagged = _result;
             _activity?.SetTag("rerank.candidate.count", _tagged?.Candidates);
             _activity?.SetTag("rerank.result.count", _tagged?.Kept);
@@ -55,6 +99,40 @@ internal sealed class RerankerInstrumented : IReranker
         }
     }
 
+    private global::System.Threading.Tasks.Task<global::RerankOutcome> _done_RerankAsync_0(global::System.Threading.Tasks.Task<global::RerankOutcome> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            using var _span = _activity;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                var _tagged = _result;
+                _activity?.SetTag("rerank.candidate.count", _tagged?.Candidates);
+                _activity?.SetTag("rerank.result.count", _tagged?.Kept);
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                return _fault_RerankAsync_0(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_RerankAsync_0(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
+            return _fault_RerankAsync_0(_ex);
+        }
+    }
+
     private static async global::System.Threading.Tasks.Task<global::RerankOutcome> _fault_RerankAsync_0(Exception _ex)
     {
         await global::System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(false);
@@ -64,26 +142,70 @@ internal sealed class RerankerInstrumented : IReranker
 
     public global::System.Threading.Tasks.Task<double> ScoreAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        Activity? _activity = null;
+        if (RerankerInstrumented._activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = RerankerInstrumented._activitySource.StartActivity("rerank.score");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_ScoreAsync_1(_ex);
+            }
+        }
+
+        if (_activity is null)
         {
             try
             {
-                return _inner.ScoreAsync(ct);
+                return this._inner.ScoreAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_ScoreAsync_1(_ex);
             }
         }
-        return _core_ScoreAsync_1(ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<double> _core_ScoreAsync_1(global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("rerank.score");
+        global::System.Threading.Tasks.Task<double> _pending;
         try
         {
-            var _result = await _inner.ScoreAsync(ct).ConfigureAwait(false);
+            _pending = this._inner.ScoreAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_ScoreAsync_1(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_ScoreAsync_1(_pending, _activity, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        return _core_ScoreAsync_1(_pending, _activity, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<double> _core_ScoreAsync_1(global::System.Threading.Tasks.Task<double> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             _activity?.SetTag("rerank.score", _result);
             return _result;
         }
@@ -97,6 +219,38 @@ internal sealed class RerankerInstrumented : IReranker
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<double> _done_ScoreAsync_1(global::System.Threading.Tasks.Task<double> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            using var _span = _activity;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                _activity?.SetTag("rerank.score", _result);
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                return _fault_ScoreAsync_1(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_ScoreAsync_1(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
+            return _fault_ScoreAsync_1(_ex);
         }
     }
 

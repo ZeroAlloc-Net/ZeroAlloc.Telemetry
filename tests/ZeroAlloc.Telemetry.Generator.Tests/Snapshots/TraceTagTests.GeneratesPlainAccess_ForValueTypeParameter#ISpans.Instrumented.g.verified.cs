@@ -17,27 +17,71 @@ internal sealed class SpansInstrumented : ISpans
 
     public global::System.Threading.Tasks.Task TakeAsync(global::System.ReadOnlyMemory<byte> buffer, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        Activity? _activity = null;
+        if (SpansInstrumented._activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = SpansInstrumented._activitySource.StartActivity("spans.take");
+                _activity?.SetTag("span.length", buffer.Length);
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_TakeAsync_0(_ex);
+            }
+        }
+
+        if (_activity is null)
         {
             try
             {
-                return _inner.TakeAsync(buffer, ct);
+                return this._inner.TakeAsync(buffer, ct);
             }
             catch (Exception _ex)
             {
                 return _fault_TakeAsync_0(_ex);
             }
         }
-        return _core_TakeAsync_0(buffer, ct);
-    }
 
-    private async global::System.Threading.Tasks.Task _core_TakeAsync_0(global::System.ReadOnlyMemory<byte> buffer, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("spans.take");
-        _activity?.SetTag("span.length", buffer.Length);
+        global::System.Threading.Tasks.Task _pending;
         try
         {
-            await _inner.TakeAsync(buffer, ct).ConfigureAwait(false);
+            _pending = this._inner.TakeAsync(buffer, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_TakeAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_TakeAsync_0(_pending, _activity, buffer, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        return _core_TakeAsync_0(_pending, _activity, buffer, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task _core_TakeAsync_0(global::System.Threading.Tasks.Task _pending, Activity? _activity, global::System.ReadOnlyMemory<byte> buffer, global::System.Threading.CancellationToken ct)
+    {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
+        using var _span = _activity;
+        try
+        {
+            await _pending.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -49,6 +93,37 @@ internal sealed class SpansInstrumented : ISpans
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task _done_TakeAsync_0(global::System.Threading.Tasks.Task _pending, Activity? _activity, global::System.ReadOnlyMemory<byte> buffer, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            using var _span = _activity;
+            try
+            {
+                _pending.GetAwaiter().GetResult();
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                return _fault_TakeAsync_0(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_TakeAsync_0(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
+            return _fault_TakeAsync_0(_ex);
         }
     }
 

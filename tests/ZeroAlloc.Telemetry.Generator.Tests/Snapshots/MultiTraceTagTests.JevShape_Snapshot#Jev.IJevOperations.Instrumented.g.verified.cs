@@ -19,28 +19,70 @@ internal sealed class JevOperationsInstrumented : IJevOperations
 
     public global::System.Threading.Tasks.ValueTask<int> AskAsync(global::System.Uri endpoint, global::Jev.AskRequest request, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        Activity? _activity = null;
+        if (JevOperationsInstrumented._activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = JevOperationsInstrumented._activitySource.StartActivity("ask", ActivityKind.Internal, default(ActivityContext), _startTags_AskAsync_0(endpoint, request, ct));
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_AskAsync_0(_ex);
+            }
+        }
+
+        if (_activity is null)
         {
             try
             {
-                return _inner.AskAsync(endpoint, request, ct);
+                return this._inner.AskAsync(endpoint, request, ct);
             }
             catch (Exception _ex)
             {
                 return _fault_AskAsync_0(_ex);
             }
         }
-        return _core_AskAsync_0(endpoint, request, ct);
-    }
 
-    private async global::System.Threading.Tasks.ValueTask<int> _core_AskAsync_0(global::System.Uri endpoint, global::Jev.AskRequest request, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.HasListeners()
-            ? _activitySource.StartActivity("ask", ActivityKind.Internal, default(ActivityContext), _startTags_AskAsync_0(endpoint, request, ct))
-            : null;
+        global::System.Threading.Tasks.ValueTask<int> _pending;
         try
         {
-            var _result = await _inner.AskAsync(endpoint, request, ct).ConfigureAwait(false);
+            _pending = this._inner.AskAsync(endpoint, request, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_AskAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_AskAsync_0(_pending, _activity, endpoint, request, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        return _core_AskAsync_0(_pending, _activity, endpoint, request, ct);
+    }
+
+    private async global::System.Threading.Tasks.ValueTask<int> _core_AskAsync_0(global::System.Threading.Tasks.ValueTask<int> _pending, Activity? _activity, global::System.Uri endpoint, global::Jev.AskRequest request, global::System.Threading.CancellationToken ct)
+    {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -53,6 +95,37 @@ internal sealed class JevOperationsInstrumented : IJevOperations
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.ValueTask<int> _done_AskAsync_0(global::System.Threading.Tasks.ValueTask<int> _pending, Activity? _activity, global::System.Uri endpoint, global::Jev.AskRequest request, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            using var _span = _activity;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                return new(_result);
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                return _fault_AskAsync_0(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_AskAsync_0(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
+            return _fault_AskAsync_0(_ex);
         }
     }
 

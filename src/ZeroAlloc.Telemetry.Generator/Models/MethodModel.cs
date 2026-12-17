@@ -39,6 +39,10 @@ namespace ZeroAlloc.Telemetry.Generator.Models;
 /// Whether the awaited inner call has <c>ConfigureAwait(bool)</c>: <c>Task</c> and <c>ValueTask</c>
 /// do, and a task-like type may.
 /// </param>
+/// <param name="Awaitable">
+/// Which BCL awaitable the method returns, or <see cref="AwaitableKind.Other"/> for a task-like type
+/// of the consumer's own and for a method that is not awaited.
+/// </param>
 internal sealed record MethodModel(
     string Name,
     string ReturnType,
@@ -59,7 +63,8 @@ internal sealed record MethodModel(
     TraceOptions? Trace = null,
     bool ConfigureAwait = false,
     string RefReturn = "",
-    string Receiver = "_inner"
+    string Receiver = "this._inner",
+    AwaitableKind Awaitable = AwaitableKind.Other
 )
 {
     /// <summary>

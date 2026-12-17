@@ -408,7 +408,8 @@ public sealed class InstrumentGenerator : IIncrementalGenerator
                 TypeDeclarations.ConstraintClauses(member.TypeParameters, TypeFormat),
                 trace,
                 configurable,
-                Receiver: ProxyMembers.Receiver(target, member, TypeFormat)));
+                Receiver: ProxyMembers.Receiver(target, member, TypeFormat),
+                Awaitable: TaskShapes.Kind(member.ReturnType)));
         }
         return new EquatableArray<MethodModel>(methods.ToImmutable());
     }
@@ -511,7 +512,7 @@ public sealed class InstrumentGenerator : IIncrementalGenerator
             if (string.Equals(token, ImplTypeToken, StringComparison.Ordinal))
             {
                 start.Append(token);
-                display.Append("{_inner.GetType().Name}");
+                display.Append("{this._inner.GetType().Name}");
                 continue;
             }
 

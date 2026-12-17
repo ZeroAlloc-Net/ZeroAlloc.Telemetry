@@ -25,10 +25,10 @@ public class HygieneTests
         run.GeneratorDiagnostics.Should().BeEmpty();
         run.Errors.Should().BeEmpty();
         var proxy = Proxy(run, "IOps");
-        proxy.Should().Contain("await _inner.RunAsync().ConfigureAwait(false);");
-        proxy.Should().Contain("var _result = await _inner.CountAsync().ConfigureAwait(false);");
-        proxy.Should().Contain("await _inner.StepAsync().ConfigureAwait(false);");
-        proxy.Should().Contain("var _result = await _inner.ReadAsync().ConfigureAwait(false);");
+        // The core awaits the awaitable the public method got from the inner call.
+        proxy.Should().Contain("await _pending.ConfigureAwait(false);");
+        proxy.Should().Contain("var _result = await _pending.ConfigureAwait(false);");
+        CountOccurrences(proxy, "await _pending").Should().Be(4);
         proxy.Should().Contain("await global::System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(false);");
         CountOccurrences(proxy, "await ").Should().Be(CountOccurrences(proxy, ".ConfigureAwait(false)"));
     }

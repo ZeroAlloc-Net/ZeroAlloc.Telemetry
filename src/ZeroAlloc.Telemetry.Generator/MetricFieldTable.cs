@@ -42,6 +42,7 @@ internal sealed class MetricFieldTable
     {
         "_activitySource", "_meter", "_inner", "_activity", "_sw", "_result", "_tagged", "_ex", "_implName",
         "_recordEach",
+        "_pending", "_span", "_oce", "_caller", "_dispose",
     };
 
     private readonly Dictionary<MetricKey, int> _indexByKey;
@@ -61,8 +62,12 @@ internal sealed class MetricFieldTable
     public IReadOnlyList<Field> Fields => _fields;
 
     /// <summary>The identifier of the field that records <paramref name="metric"/>.</summary>
+    /// <remarks>
+    /// Prefixed with the writer's type-name marker, which becomes the proxy's name: the field is
+    /// static, and read that way a parameter of the same name cannot shadow it.
+    /// </remarks>
     public string FieldFor(MetricModel metric) =>
-        _fields[_indexByKey[new MetricKey(metric.Kind, metric.Metric)]].FieldName;
+        "\u0003" + _fields[_indexByKey[new MetricKey(metric.Kind, metric.Metric)]].FieldName;
 
     public static MetricFieldTable Build(InstrumentModel model)
     {
@@ -140,6 +145,7 @@ internal sealed class MetricFieldTable
         || name.StartsWith("_metricTag", StringComparison.Ordinal)
         || name.StartsWith("_core_", StringComparison.Ordinal)
         || name.StartsWith("_fault_", StringComparison.Ordinal)
+        || name.StartsWith("_done_", StringComparison.Ordinal)
         || name.StartsWith("_eachValue", StringComparison.Ordinal)
         || name.StartsWith("_nameArg", StringComparison.Ordinal)
         || name.StartsWith("_startTags", StringComparison.Ordinal)

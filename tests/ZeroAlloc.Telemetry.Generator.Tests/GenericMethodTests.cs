@@ -129,8 +129,8 @@ public class GenericMethodTests
         run.GeneratorDiagnostics.Should().BeEmpty();
         run.Errors.Should().BeEmpty();
         var proxy = run.Output.SyntaxTrees.First(t => t.FilePath.EndsWith("IFactory.Instrumented.g.cs", StringComparison.Ordinal)).ToString();
-        proxy.Should().Contain("_inner.Make<T>()");
-        proxy.Should().Contain("_inner.MakeTraced<T>()");
+        proxy.Should().Contain("this._inner.Make<T>()");
+        proxy.Should().Contain("this._inner.MakeTraced<T>()");
     }
 
     /// <summary>

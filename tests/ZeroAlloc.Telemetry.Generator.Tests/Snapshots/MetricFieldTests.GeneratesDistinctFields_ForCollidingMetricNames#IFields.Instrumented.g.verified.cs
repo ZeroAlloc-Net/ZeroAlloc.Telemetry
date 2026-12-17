@@ -25,31 +25,66 @@ internal sealed class FieldsInstrumented : IFields
 
     public global::System.Threading.Tasks.Task<int> CountedAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_x.Enabled)
+        if (!FieldsInstrumented._x.Enabled)
         {
             try
             {
-                return _inner.CountedAsync(ct);
+                return this._inner.CountedAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_CountedAsync_0(_ex);
             }
         }
-        return _core_CountedAsync_0(ct);
+
+        global::System.Threading.Tasks.Task<int> _pending;
+        try
+        {
+            _pending = this._inner.CountedAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_CountedAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_CountedAsync_0(_pending, ct);
+
+        return _core_CountedAsync_0(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.Task<int> _core_CountedAsync_0(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.Task<int> _core_CountedAsync_0(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.CountedAsync(ct).ConfigureAwait(false);
-            _x.Add(1);
+            var _result = await _pending.ConfigureAwait(false);
+            FieldsInstrumented._x.Add(1);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<int> _done_CountedAsync_0(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                FieldsInstrumented._x.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_CountedAsync_0(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_CountedAsync_0(_ex);
         }
     }
 
@@ -62,43 +97,93 @@ internal sealed class FieldsInstrumented : IFields
 
     public global::System.Threading.Tasks.Task<int> TimedAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_x_2.Enabled)
+        if (!FieldsInstrumented._x_2.Enabled)
         {
             try
             {
-                return _inner.TimedAsync(ct);
+                return this._inner.TimedAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_TimedAsync_1(_ex);
             }
         }
-        return _core_TimedAsync_1(ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<int> _core_TimedAsync_1(global::System.Threading.CancellationToken ct)
-    {
-        var _sw = Stopwatch.GetTimestamp();
+        var _sw = FieldsInstrumented._x_2.Enabled ? Stopwatch.GetTimestamp() : 0;
+        global::System.Threading.Tasks.Task<int> _pending;
         try
         {
-            var _result = await _inner.TimedAsync(ct).ConfigureAwait(false);
-            _x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+            _pending = this._inner.TimedAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_TimedAsync_1(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_TimedAsync_1(_pending, _sw, ct);
+
+        return _core_TimedAsync_1(_pending, _sw, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<int> _core_TimedAsync_1(global::System.Threading.Tasks.Task<int> _pending, long _sw, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
+            if (_sw != 0)
+                FieldsInstrumented._x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            _x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+            if (_sw != 0)
+                FieldsInstrumented._x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             throw;
         }
         catch (Exception _ex)
         {
-            if (_x_2.Enabled)
+            if (_sw != 0 && FieldsInstrumented._x_2.Enabled)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                FieldsInstrumented._x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
             }
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<int> _done_TimedAsync_1(global::System.Threading.Tasks.Task<int> _pending, long _sw, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                if (_sw != 0)
+                    FieldsInstrumented._x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                if (_sw != 0)
+                    FieldsInstrumented._x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _fault_TimedAsync_1(_oce);
+            }
+            catch (Exception _ex)
+            {
+                if (_sw != 0 && FieldsInstrumented._x_2.Enabled)
+                {
+                    var _metricTags0 = new TagList();
+                    _metricTags0.Add("error.type", _ex.GetType().FullName);
+                    FieldsInstrumented._x_2.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                }
+                return _fault_TimedAsync_1(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_TimedAsync_1(_ex);
         }
     }
 
@@ -111,31 +196,66 @@ internal sealed class FieldsInstrumented : IFields
 
     public global::System.Threading.Tasks.Task<int> DottedAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_a_b.Enabled)
+        if (!FieldsInstrumented._a_b.Enabled)
         {
             try
             {
-                return _inner.DottedAsync(ct);
+                return this._inner.DottedAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_DottedAsync_2(_ex);
             }
         }
-        return _core_DottedAsync_2(ct);
+
+        global::System.Threading.Tasks.Task<int> _pending;
+        try
+        {
+            _pending = this._inner.DottedAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_DottedAsync_2(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_DottedAsync_2(_pending, ct);
+
+        return _core_DottedAsync_2(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.Task<int> _core_DottedAsync_2(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.Task<int> _core_DottedAsync_2(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.DottedAsync(ct).ConfigureAwait(false);
-            _a_b.Add(1);
+            var _result = await _pending.ConfigureAwait(false);
+            FieldsInstrumented._a_b.Add(1);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<int> _done_DottedAsync_2(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                FieldsInstrumented._a_b.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_DottedAsync_2(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_DottedAsync_2(_ex);
         }
     }
 
@@ -148,31 +268,66 @@ internal sealed class FieldsInstrumented : IFields
 
     public global::System.Threading.Tasks.Task<int> UnderscoredAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_a_b_2.Enabled)
+        if (!FieldsInstrumented._a_b_2.Enabled)
         {
             try
             {
-                return _inner.UnderscoredAsync(ct);
+                return this._inner.UnderscoredAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_UnderscoredAsync_3(_ex);
             }
         }
-        return _core_UnderscoredAsync_3(ct);
+
+        global::System.Threading.Tasks.Task<int> _pending;
+        try
+        {
+            _pending = this._inner.UnderscoredAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_UnderscoredAsync_3(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_UnderscoredAsync_3(_pending, ct);
+
+        return _core_UnderscoredAsync_3(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.Task<int> _core_UnderscoredAsync_3(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.Task<int> _core_UnderscoredAsync_3(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.UnderscoredAsync(ct).ConfigureAwait(false);
-            _a_b_2.Add(1);
+            var _result = await _pending.ConfigureAwait(false);
+            FieldsInstrumented._a_b_2.Add(1);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<int> _done_UnderscoredAsync_3(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                FieldsInstrumented._a_b_2.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_UnderscoredAsync_3(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_UnderscoredAsync_3(_ex);
         }
     }
 
@@ -185,31 +340,66 @@ internal sealed class FieldsInstrumented : IFields
 
     public global::System.Threading.Tasks.Task<int> SlashAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_http_requests_total.Enabled)
+        if (!FieldsInstrumented._http_requests_total.Enabled)
         {
             try
             {
-                return _inner.SlashAsync(ct);
+                return this._inner.SlashAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_SlashAsync_4(_ex);
             }
         }
-        return _core_SlashAsync_4(ct);
+
+        global::System.Threading.Tasks.Task<int> _pending;
+        try
+        {
+            _pending = this._inner.SlashAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_SlashAsync_4(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_SlashAsync_4(_pending, ct);
+
+        return _core_SlashAsync_4(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.Task<int> _core_SlashAsync_4(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.Task<int> _core_SlashAsync_4(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.SlashAsync(ct).ConfigureAwait(false);
-            _http_requests_total.Add(1);
+            var _result = await _pending.ConfigureAwait(false);
+            FieldsInstrumented._http_requests_total.Add(1);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<int> _done_SlashAsync_4(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                FieldsInstrumented._http_requests_total.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_SlashAsync_4(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_SlashAsync_4(_ex);
         }
     }
 
@@ -222,31 +412,66 @@ internal sealed class FieldsInstrumented : IFields
 
     public global::System.Threading.Tasks.Task<int> QuotedAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_say__hi_.Enabled)
+        if (!FieldsInstrumented._say__hi_.Enabled)
         {
             try
             {
-                return _inner.QuotedAsync(ct);
+                return this._inner.QuotedAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_QuotedAsync_5(_ex);
             }
         }
-        return _core_QuotedAsync_5(ct);
+
+        global::System.Threading.Tasks.Task<int> _pending;
+        try
+        {
+            _pending = this._inner.QuotedAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_QuotedAsync_5(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_QuotedAsync_5(_pending, ct);
+
+        return _core_QuotedAsync_5(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.Task<int> _core_QuotedAsync_5(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.Task<int> _core_QuotedAsync_5(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.QuotedAsync(ct).ConfigureAwait(false);
-            _say__hi_.Add(1);
+            var _result = await _pending.ConfigureAwait(false);
+            FieldsInstrumented._say__hi_.Add(1);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<int> _done_QuotedAsync_5(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                FieldsInstrumented._say__hi_.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_QuotedAsync_5(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_QuotedAsync_5(_ex);
         }
     }
 
@@ -259,31 +484,66 @@ internal sealed class FieldsInstrumented : IFields
 
     public global::System.Threading.Tasks.Task<int> MeterAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_metric_meter.Enabled)
+        if (!FieldsInstrumented._metric_meter.Enabled)
         {
             try
             {
-                return _inner.MeterAsync(ct);
+                return this._inner.MeterAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_MeterAsync_6(_ex);
             }
         }
-        return _core_MeterAsync_6(ct);
+
+        global::System.Threading.Tasks.Task<int> _pending;
+        try
+        {
+            _pending = this._inner.MeterAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_MeterAsync_6(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_MeterAsync_6(_pending, ct);
+
+        return _core_MeterAsync_6(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.Task<int> _core_MeterAsync_6(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.Task<int> _core_MeterAsync_6(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.MeterAsync(ct).ConfigureAwait(false);
-            _metric_meter.Add(1);
+            var _result = await _pending.ConfigureAwait(false);
+            FieldsInstrumented._metric_meter.Add(1);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<int> _done_MeterAsync_6(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                FieldsInstrumented._metric_meter.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_MeterAsync_6(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_MeterAsync_6(_ex);
         }
     }
 
@@ -296,43 +556,93 @@ internal sealed class FieldsInstrumented : IFields
 
     public global::System.Threading.Tasks.Task<int> ResultAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_metric_result.Enabled)
+        if (!FieldsInstrumented._metric_result.Enabled)
         {
             try
             {
-                return _inner.ResultAsync(ct);
+                return this._inner.ResultAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_ResultAsync_7(_ex);
             }
         }
-        return _core_ResultAsync_7(ct);
-    }
 
-    private async global::System.Threading.Tasks.Task<int> _core_ResultAsync_7(global::System.Threading.CancellationToken ct)
-    {
-        var _sw = Stopwatch.GetTimestamp();
+        var _sw = FieldsInstrumented._metric_result.Enabled ? Stopwatch.GetTimestamp() : 0;
+        global::System.Threading.Tasks.Task<int> _pending;
         try
         {
-            var _result = await _inner.ResultAsync(ct).ConfigureAwait(false);
-            _metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+            _pending = this._inner.ResultAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_ResultAsync_7(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_ResultAsync_7(_pending, _sw, ct);
+
+        return _core_ResultAsync_7(_pending, _sw, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task<int> _core_ResultAsync_7(global::System.Threading.Tasks.Task<int> _pending, long _sw, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
+            if (_sw != 0)
+                FieldsInstrumented._metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            _metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+            if (_sw != 0)
+                FieldsInstrumented._metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             throw;
         }
         catch (Exception _ex)
         {
-            if (_metric_result.Enabled)
+            if (_sw != 0 && FieldsInstrumented._metric_result.Enabled)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                FieldsInstrumented._metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
             }
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<int> _done_ResultAsync_7(global::System.Threading.Tasks.Task<int> _pending, long _sw, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                if (_sw != 0)
+                    FieldsInstrumented._metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                if (_sw != 0)
+                    FieldsInstrumented._metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _fault_ResultAsync_7(_oce);
+            }
+            catch (Exception _ex)
+            {
+                if (_sw != 0 && FieldsInstrumented._metric_result.Enabled)
+                {
+                    var _metricTags0 = new TagList();
+                    _metricTags0.Add("error.type", _ex.GetType().FullName);
+                    FieldsInstrumented._metric_result.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                }
+                return _fault_ResultAsync_7(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_ResultAsync_7(_ex);
         }
     }
 
@@ -345,31 +655,66 @@ internal sealed class FieldsInstrumented : IFields
 
     public global::System.Threading.Tasks.Task<int> CountedAgainAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_x.Enabled)
+        if (!FieldsInstrumented._x.Enabled)
         {
             try
             {
-                return _inner.CountedAgainAsync(ct);
+                return this._inner.CountedAgainAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_CountedAgainAsync_8(_ex);
             }
         }
-        return _core_CountedAgainAsync_8(ct);
+
+        global::System.Threading.Tasks.Task<int> _pending;
+        try
+        {
+            _pending = this._inner.CountedAgainAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_CountedAgainAsync_8(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_CountedAgainAsync_8(_pending, ct);
+
+        return _core_CountedAgainAsync_8(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.Task<int> _core_CountedAgainAsync_8(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.Task<int> _core_CountedAgainAsync_8(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.CountedAgainAsync(ct).ConfigureAwait(false);
-            _x.Add(1);
+            var _result = await _pending.ConfigureAwait(false);
+            FieldsInstrumented._x.Add(1);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<int> _done_CountedAgainAsync_8(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                FieldsInstrumented._x.Add(1);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_CountedAgainAsync_8(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_CountedAgainAsync_8(_ex);
         }
     }
 

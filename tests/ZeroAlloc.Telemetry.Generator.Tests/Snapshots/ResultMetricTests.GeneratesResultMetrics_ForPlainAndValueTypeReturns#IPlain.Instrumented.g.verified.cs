@@ -21,32 +21,68 @@ internal sealed class PlainInstrumented : IPlain
 
     public global::System.Threading.Tasks.ValueTask<global::Quote> QuoteAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_quote_cost.Enabled)
+        if (!PlainInstrumented._quote_cost.Enabled)
         {
             try
             {
-                return _inner.QuoteAsync(ct);
+                return this._inner.QuoteAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_QuoteAsync_0(_ex);
             }
         }
-        return _core_QuoteAsync_0(ct);
+
+        global::System.Threading.Tasks.ValueTask<global::Quote> _pending;
+        try
+        {
+            _pending = this._inner.QuoteAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_QuoteAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_QuoteAsync_0(_pending, ct);
+
+        return _core_QuoteAsync_0(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.ValueTask<global::Quote> _core_QuoteAsync_0(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.ValueTask<global::Quote> _core_QuoteAsync_0(global::System.Threading.Tasks.ValueTask<global::Quote> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.QuoteAsync(ct).ConfigureAwait(false);
+            var _result = await _pending.ConfigureAwait(false);
             if (_result.Priced)
-                _quote_cost.Record((double)_result.Cost);
+                PlainInstrumented._quote_cost.Record((double)_result.Cost);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.ValueTask<global::Quote> _done_QuoteAsync_0(global::System.Threading.Tasks.ValueTask<global::Quote> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                if (_result.Priced)
+                    PlainInstrumented._quote_cost.Record((double)_result.Cost);
+                return new(_result);
+            }
+            catch (Exception _ex)
+            {
+                return _fault_QuoteAsync_0(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_QuoteAsync_0(_ex);
         }
     }
 
@@ -59,33 +95,70 @@ internal sealed class PlainInstrumented : IPlain
 
     public global::System.Threading.Tasks.Task<global::SearchPage> SearchAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_search_hits.Enabled)
+        if (!PlainInstrumented._search_hits.Enabled)
         {
             try
             {
-                return _inner.SearchAsync(ct);
+                return this._inner.SearchAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_SearchAsync_1(_ex);
             }
         }
-        return _core_SearchAsync_1(ct);
+
+        global::System.Threading.Tasks.Task<global::SearchPage> _pending;
+        try
+        {
+            _pending = this._inner.SearchAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_SearchAsync_1(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_SearchAsync_1(_pending, ct);
+
+        return _core_SearchAsync_1(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.Task<global::SearchPage> _core_SearchAsync_1(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.Task<global::SearchPage> _core_SearchAsync_1(global::System.Threading.Tasks.Task<global::SearchPage> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.SearchAsync(ct).ConfigureAwait(false);
+            var _result = await _pending.ConfigureAwait(false);
             var _tagged = _result;
             if (_tagged?.Hits is { } _read0)
-                _search_hits.Record(_read0);
+                PlainInstrumented._search_hits.Record(_read0);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<global::SearchPage> _done_SearchAsync_1(global::System.Threading.Tasks.Task<global::SearchPage> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                var _tagged = _result;
+                if (_tagged?.Hits is { } _read0)
+                    PlainInstrumented._search_hits.Record(_read0);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_SearchAsync_1(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_SearchAsync_1(_ex);
         }
     }
 
@@ -98,31 +171,66 @@ internal sealed class PlainInstrumented : IPlain
 
     public global::System.Threading.Tasks.Task<int> BatchAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_batch_items.Enabled)
+        if (!PlainInstrumented._batch_items.Enabled)
         {
             try
             {
-                return _inner.BatchAsync(ct);
+                return this._inner.BatchAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_BatchAsync_2(_ex);
             }
         }
-        return _core_BatchAsync_2(ct);
+
+        global::System.Threading.Tasks.Task<int> _pending;
+        try
+        {
+            _pending = this._inner.BatchAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_BatchAsync_2(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_BatchAsync_2(_pending, ct);
+
+        return _core_BatchAsync_2(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.Task<int> _core_BatchAsync_2(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.Task<int> _core_BatchAsync_2(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.BatchAsync(ct).ConfigureAwait(false);
-            _batch_items.Add(_result);
+            var _result = await _pending.ConfigureAwait(false);
+            PlainInstrumented._batch_items.Add(_result);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<int> _done_BatchAsync_2(global::System.Threading.Tasks.Task<int> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                PlainInstrumented._batch_items.Add(_result);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_BatchAsync_2(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_BatchAsync_2(_ex);
         }
     }
 
@@ -135,33 +243,70 @@ internal sealed class PlainInstrumented : IPlain
 
     public global::System.Threading.Tasks.Task<int?> MaybeAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_maybe_items.Enabled)
+        if (!PlainInstrumented._maybe_items.Enabled)
         {
             try
             {
-                return _inner.MaybeAsync(ct);
+                return this._inner.MaybeAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_MaybeAsync_3(_ex);
             }
         }
-        return _core_MaybeAsync_3(ct);
+
+        global::System.Threading.Tasks.Task<int?> _pending;
+        try
+        {
+            _pending = this._inner.MaybeAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_MaybeAsync_3(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_MaybeAsync_3(_pending, ct);
+
+        return _core_MaybeAsync_3(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.Task<int?> _core_MaybeAsync_3(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.Task<int?> _core_MaybeAsync_3(global::System.Threading.Tasks.Task<int?> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.MaybeAsync(ct).ConfigureAwait(false);
+            var _result = await _pending.ConfigureAwait(false);
             var _tagged = _result;
             if (_tagged is { } _read0)
-                _maybe_items.Add(_read0);
+                PlainInstrumented._maybe_items.Add(_read0);
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task<int?> _done_MaybeAsync_3(global::System.Threading.Tasks.Task<int?> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                var _tagged = _result;
+                if (_tagged is { } _read0)
+                    PlainInstrumented._maybe_items.Add(_read0);
+                return _pending;
+            }
+            catch (Exception _ex)
+            {
+                return _fault_MaybeAsync_3(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_MaybeAsync_3(_ex);
         }
     }
 
