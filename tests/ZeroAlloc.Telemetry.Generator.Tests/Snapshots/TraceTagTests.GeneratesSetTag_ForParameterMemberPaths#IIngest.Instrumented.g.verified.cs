@@ -17,30 +17,74 @@ internal sealed class IngestInstrumented : IIngest
 
     public global::System.Threading.Tasks.Task StoreAsync(global::DocumentMetadata metadata, global::System.Collections.Generic.IReadOnlyList<string> chunks, global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        Activity? _activity = null;
+        if (IngestInstrumented._activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = IngestInstrumented._activitySource.StartActivity("ingest.store");
+                var _tag_metadata = metadata;
+                _activity?.SetTag("document.id", _tag_metadata?.DocumentId?.Value);
+                var _tag_chunks = chunks;
+                _activity?.SetTag("vectorstore.batch.size", _tag_chunks?.Count);
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_StoreAsync_0(_ex);
+            }
+        }
+
+        if (_activity is null)
         {
             try
             {
-                return _inner.StoreAsync(metadata, chunks, ct);
+                return this._inner.StoreAsync(metadata, chunks, ct);
             }
             catch (Exception _ex)
             {
                 return _fault_StoreAsync_0(_ex);
             }
         }
-        return _core_StoreAsync_0(metadata, chunks, ct);
-    }
 
-    private async global::System.Threading.Tasks.Task _core_StoreAsync_0(global::DocumentMetadata metadata, global::System.Collections.Generic.IReadOnlyList<string> chunks, global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("ingest.store");
-        var _tag_metadata = metadata;
-        _activity?.SetTag("document.id", _tag_metadata?.DocumentId?.Value);
-        var _tag_chunks = chunks;
-        _activity?.SetTag("vectorstore.batch.size", _tag_chunks?.Count);
+        global::System.Threading.Tasks.Task _pending;
         try
         {
-            await _inner.StoreAsync(metadata, chunks, ct).ConfigureAwait(false);
+            _pending = this._inner.StoreAsync(metadata, chunks, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_StoreAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_StoreAsync_0(_pending, _activity, metadata, chunks, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        return _core_StoreAsync_0(_pending, _activity, metadata, chunks, ct);
+    }
+
+    private async global::System.Threading.Tasks.Task _core_StoreAsync_0(global::System.Threading.Tasks.Task _pending, Activity? _activity, global::DocumentMetadata metadata, global::System.Collections.Generic.IReadOnlyList<string> chunks, global::System.Threading.CancellationToken ct)
+    {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
+        using var _span = _activity;
+        try
+        {
+            await _pending.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -52,6 +96,37 @@ internal sealed class IngestInstrumented : IIngest
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.Task _done_StoreAsync_0(global::System.Threading.Tasks.Task _pending, Activity? _activity, global::DocumentMetadata metadata, global::System.Collections.Generic.IReadOnlyList<string> chunks, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            using var _span = _activity;
+            try
+            {
+                _pending.GetAwaiter().GetResult();
+                return _pending;
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                return _fault_StoreAsync_0(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_StoreAsync_0(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
+            return _fault_StoreAsync_0(_ex);
         }
     }
 

@@ -18,43 +18,93 @@ internal sealed class OrderServiceInstrumented : IOrderService
 
     public global::System.Threading.Tasks.ValueTask<string> GetOrderAsync(string orderId, global::System.Threading.CancellationToken ct)
     {
-        if (!_order_duration_ms.Enabled)
+        if (!OrderServiceInstrumented._order_duration_ms.Enabled)
         {
             try
             {
-                return _inner.GetOrderAsync(orderId, ct);
+                return this._inner.GetOrderAsync(orderId, ct);
             }
             catch (Exception _ex)
             {
                 return _fault_GetOrderAsync_0(_ex);
             }
         }
-        return _core_GetOrderAsync_0(orderId, ct);
-    }
 
-    private async global::System.Threading.Tasks.ValueTask<string> _core_GetOrderAsync_0(string orderId, global::System.Threading.CancellationToken ct)
-    {
-        var _sw = Stopwatch.GetTimestamp();
+        var _sw = OrderServiceInstrumented._order_duration_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
+        global::System.Threading.Tasks.ValueTask<string> _pending;
         try
         {
-            var _result = await _inner.GetOrderAsync(orderId, ct).ConfigureAwait(false);
-            _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+            _pending = this._inner.GetOrderAsync(orderId, ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_GetOrderAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_GetOrderAsync_0(_pending, _sw, orderId, ct);
+
+        return _core_GetOrderAsync_0(_pending, _sw, orderId, ct);
+    }
+
+    private async global::System.Threading.Tasks.ValueTask<string> _core_GetOrderAsync_0(global::System.Threading.Tasks.ValueTask<string> _pending, long _sw, string orderId, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
+            if (_sw != 0)
+                OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             return _result;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+            if (_sw != 0)
+                OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             throw;
         }
         catch (Exception _ex)
         {
-            if (_order_duration_ms.Enabled)
+            if (_sw != 0 && OrderServiceInstrumented._order_duration_ms.Enabled)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
             }
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.ValueTask<string> _done_GetOrderAsync_0(global::System.Threading.Tasks.ValueTask<string> _pending, long _sw, string orderId, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                if (_sw != 0)
+                    OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return new(_result);
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                if (_sw != 0)
+                    OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+                return _fault_GetOrderAsync_0(_oce);
+            }
+            catch (Exception _ex)
+            {
+                if (_sw != 0 && OrderServiceInstrumented._order_duration_ms.Enabled)
+                {
+                    var _metricTags0 = new TagList();
+                    _metricTags0.Add("error.type", _ex.GetType().FullName);
+                    OrderServiceInstrumented._order_duration_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                }
+                return _fault_GetOrderAsync_0(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_GetOrderAsync_0(_ex);
         }
     }
 

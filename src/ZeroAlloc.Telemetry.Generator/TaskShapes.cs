@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using ZeroAlloc.Telemetry.Generator.Models;
 
 namespace ZeroAlloc.Telemetry.Generator;
 
@@ -55,6 +56,27 @@ internal static class TaskShapes
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Which of the four BCL awaitables <paramref name="type"/> is. Those can be asked whether they
+    /// completed successfully, which a task-like type of the consumer's own cannot.
+    /// </summary>
+    public static AwaitableKind Kind(ITypeSymbol type)
+    {
+        if (type is not INamedTypeSymbol named)
+            return AwaitableKind.Other;
+
+        if (IsBcl(named, "Task"))
+            return AwaitableKind.Task;
+        if (IsBcl(named, "ValueTask"))
+            return AwaitableKind.ValueTask;
+        if (IsBcl(named, "Task`1") && named.TypeArguments.Length == 1)
+            return AwaitableKind.TaskOfT;
+        if (IsBcl(named, "ValueTask`1") && named.TypeArguments.Length == 1)
+            return AwaitableKind.ValueTaskOfT;
+
+        return AwaitableKind.Other;
     }
 
     /// <summary>Awaitable with no result: <c>Task</c>, <c>ValueTask</c>, or a task-like whose <c>GetResult</c> is void.</summary>

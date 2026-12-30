@@ -27,4 +27,4 @@ internal sealed record PropertyModel(
     bool HasSetter,
     bool InitOnly,
     string RefPrefix,
-    string Receiver = "_inner");
+    string Receiver = "this._inner");

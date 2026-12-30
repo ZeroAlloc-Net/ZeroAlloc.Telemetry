@@ -57,8 +57,8 @@ internal static class ProxyMembers
     /// </summary>
     public static string Receiver(INamedTypeSymbol target, ISymbol member, SymbolDisplayFormat typeFormat) =>
         SymbolEqualityComparer.Default.Equals(member.ContainingType, target)
-            ? "_inner"
-            : $"(({member.ContainingType.ToDisplayString(typeFormat)})_inner)";
+            ? "this._inner"
+            : $"(({member.ContainingType.ToDisplayString(typeFormat)})this._inner)";
 
     /// <summary>The ordinary methods to implement, without accessors, statics or duplicates.</summary>
     public static IEnumerable<IMethodSymbol> Methods(INamedTypeSymbol target)

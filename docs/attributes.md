@@ -309,8 +309,9 @@ using var _activity = _activitySource.HasListeners()
 
 The tags are collected by a generated method, and only when the source has a
 listener. `StartActivity` takes them as an enumerable, so they are boxed into one
-`TagList` per call while something listens, sampled or not. With no listener
-nothing is allocated. A null value adds no tag.
+`TagList` per call while something listens, sampled or not: a tracer whose sampler
+drops every span still pays for them, which is the price of letting the sampler see
+them. With no listener nothing is allocated. A null value adds no tag.
 
 ---
 
@@ -934,7 +935,7 @@ Nothing, unless someone is listening.
 
 The generated call is `_activity?.SetTag(...)`. When no listener sampled the span, `StartActivity` returns null and the null-conditional operator skips the entire invocation — including evaluating the argument. Since `SetTag` takes `object?`, value-typed tags box; that boxing therefore only happens on spans that are actually being recorded.
 
-Sampling is the control: an unsampled call pays for neither the tag nor its boxing.
+Sampling is the control: an unsampled call pays for neither the tag nor its boxing. `TagsAtStart = true` is the exception: its tags go to `StartActivity` so the sampler can read them, which means they are built, and value-typed ones boxed, whenever a listener is on the source, before the sampler decides.
 
 ---
 

@@ -20,39 +20,81 @@ internal sealed class PooledServiceInstrumented : IPooledService
 
     public global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> ListAsync()
     {
-        if (!_activitySource.HasListeners() && !_pooled_list_ms.Enabled)
+        Activity? _activity = null;
+        if (PooledServiceInstrumented._activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = PooledServiceInstrumented._activitySource.StartActivity("pooled.list");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_ListAsync_0(_ex);
+            }
+        }
+
+        if (_activity is null && !PooledServiceInstrumented._pooled_list_ms.Enabled)
         {
             try
             {
-                return _inner.ListAsync();
+                return this._inner.ListAsync();
             }
             catch (Exception _ex)
             {
                 return _fault_ListAsync_0(_ex);
             }
         }
-        return _core_ListAsync_0();
-    }
 
-    private async global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _core_ListAsync_0()
-    {
-        using var _activity = _activitySource.StartActivity("pooled.list");
-        var _sw = Stopwatch.GetTimestamp();
+        var _sw = PooledServiceInstrumented._pooled_list_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
+        global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _pending;
         try
         {
-            var _result = await _inner.ListAsync();
-            _pooled_list_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+            _pending = this._inner.ListAsync();
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_ListAsync_0(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        return _core_ListAsync_0(_pending, _activity, _sw);
+    }
+
+    private async global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _core_ListAsync_0(global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _pending, Activity? _activity, long _sw)
+    {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending;
+            if (_sw != 0)
+                PooledServiceInstrumented._pooled_list_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
             return _result;
         }
         catch (Exception _ex)
         {
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
-            if (_pooled_list_ms.Enabled)
+            if (_sw != 0 && PooledServiceInstrumented._pooled_list_ms.Enabled)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _pooled_list_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                PooledServiceInstrumented._pooled_list_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
             }
             throw;
         }
@@ -67,30 +109,71 @@ internal sealed class PooledServiceInstrumented : IPooledService
 
     public global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> CountAsync()
     {
-        if (!_activitySource.HasListeners() && !_pooled_items.Enabled)
+        Activity? _activity = null;
+        if (PooledServiceInstrumented._activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = PooledServiceInstrumented._activitySource.StartActivity("pooled.count");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_CountAsync_1(_ex);
+            }
+        }
+
+        if (_activity is null && !PooledServiceInstrumented._pooled_items.Enabled)
         {
             try
             {
-                return _inner.CountAsync();
+                return this._inner.CountAsync();
             }
             catch (Exception _ex)
             {
                 return _fault_CountAsync_1(_ex);
             }
         }
-        return _core_CountAsync_1();
-    }
 
-    private async global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _core_CountAsync_1()
-    {
-        using var _activity = _activitySource.StartActivity("pooled.count");
+        global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _pending;
         try
         {
-            var _result = await _inner.CountAsync();
+            _pending = this._inner.CountAsync();
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_CountAsync_1(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        return _core_CountAsync_1(_pending, _activity);
+    }
+
+    private async global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _core_CountAsync_1(global::Pooled.PooledTask<global::System.Collections.Generic.List<int>> _pending, Activity? _activity)
+    {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending;
             var _tagged = _result;
             _activity?.SetTag("items.count", _tagged?.Count);
             if (_tagged?.Count is { } _read0)
-                _pooled_items.Add(_read0);
+                PooledServiceInstrumented._pooled_items.Add(_read0);
             return _result;
         }
         catch (Exception _ex)
@@ -110,38 +193,80 @@ internal sealed class PooledServiceInstrumented : IPooledService
 
     public global::Pooled.PooledTask RunAsync()
     {
-        if (!_activitySource.HasListeners() && !_pooled_run_ms.Enabled)
+        Activity? _activity = null;
+        if (PooledServiceInstrumented._activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = PooledServiceInstrumented._activitySource.StartActivity("pooled.run");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_RunAsync_2(_ex);
+            }
+        }
+
+        if (_activity is null && !PooledServiceInstrumented._pooled_run_ms.Enabled)
         {
             try
             {
-                return _inner.RunAsync();
+                return this._inner.RunAsync();
             }
             catch (Exception _ex)
             {
                 return _fault_RunAsync_2(_ex);
             }
         }
-        return _core_RunAsync_2();
-    }
 
-    private async global::Pooled.PooledTask _core_RunAsync_2()
-    {
-        using var _activity = _activitySource.StartActivity("pooled.run");
-        var _sw = Stopwatch.GetTimestamp();
+        var _sw = PooledServiceInstrumented._pooled_run_ms.Enabled ? Stopwatch.GetTimestamp() : 0;
+        global::Pooled.PooledTask _pending;
         try
         {
-            await _inner.RunAsync();
-            _pooled_run_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
+            _pending = this._inner.RunAsync();
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_RunAsync_2(_ex);
+        }
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        return _core_RunAsync_2(_pending, _activity, _sw);
+    }
+
+    private async global::Pooled.PooledTask _core_RunAsync_2(global::Pooled.PooledTask _pending, Activity? _activity, long _sw)
+    {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
+        using var _span = _activity;
+        try
+        {
+            await _pending;
+            if (_sw != 0)
+                PooledServiceInstrumented._pooled_run_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds);
         }
         catch (Exception _ex)
         {
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
-            if (_pooled_run_ms.Enabled)
+            if (_sw != 0 && PooledServiceInstrumented._pooled_run_ms.Enabled)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("error.type", _ex.GetType().FullName);
-                _pooled_run_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
+                PooledServiceInstrumented._pooled_run_ms.Record(Stopwatch.GetElapsedTime(_sw).TotalMilliseconds, in _metricTags0);
             }
             throw;
         }

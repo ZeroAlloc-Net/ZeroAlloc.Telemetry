@@ -14,13 +14,13 @@ namespace ZeroAlloc.Telemetry.Generated.Tests;
 /// </remarks>
 public sealed class ExceptionSemanticsTests
 {
-    public static TheoryData<Failure, bool> Cases()
+    public static TheoryData<Failure, Listen> Cases()
     {
-        var data = new TheoryData<Failure, bool>();
+        var data = new TheoryData<Failure, Listen>();
         foreach (var failure in Enum.GetValues<Failure>())
         {
-            data.Add(failure, false);
-            data.Add(failure, true);
+            foreach (var mode in Enum.GetValues<Listen>())
+                data.Add(failure, mode);
         }
 
         return data;
@@ -28,10 +28,10 @@ public sealed class ExceptionSemanticsTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task Task_FailsInsideTheReturnedTask(Failure failure, bool listening)
+    public async Task Task_FailsInsideTheReturnedTask(Failure failure, Listen listening)
     {
         var (proxy, exception) = Create(failure);
-        using var listener = listening ? Listen() : null;
+        using var listener = Listening.For(listening);
 
         var task = proxy.RunAsync();
 
@@ -40,10 +40,10 @@ public sealed class ExceptionSemanticsTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task ValueTask_FailsInsideTheReturnedTask(Failure failure, bool listening)
+    public async Task ValueTask_FailsInsideTheReturnedTask(Failure failure, Listen listening)
     {
         var (proxy, exception) = Create(failure);
-        using var listener = listening ? Listen() : null;
+        using var listener = Listening.For(listening);
 
         var task = proxy.StepAsync();
 
@@ -52,10 +52,10 @@ public sealed class ExceptionSemanticsTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task ValueTaskOfT_FailsInsideTheReturnedTask(Failure failure, bool listening)
+    public async Task ValueTaskOfT_FailsInsideTheReturnedTask(Failure failure, Listen listening)
     {
         var (proxy, exception) = Create(failure);
-        using var listener = listening ? Listen() : null;
+        using var listener = Listening.For(listening);
 
         var task = proxy.ReadAsync();
 
@@ -65,10 +65,10 @@ public sealed class ExceptionSemanticsTests
     /// <summary>A method without instruments forwards the same way, so it fails the same way too.</summary>
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task MethodWithoutInstruments_FailsInsideTheReturnedTask(Failure failure, bool listening)
+    public async Task MethodWithoutInstruments_FailsInsideTheReturnedTask(Failure failure, Listen listening)
     {
         var (proxy, exception) = Create(failure);
-        using var listener = listening ? Listen() : null;
+        using var listener = Listening.For(listening);
 
         var task = proxy.PlainAsync();
 
@@ -109,25 +109,50 @@ public sealed class ExceptionSemanticsTests
         }
     }
 
-    /// <summary>Enables the source and every instrument of the meter, so each call takes the async core.</summary>
-    private static Listening Listen() => new();
+    /// <summary>What listens to the source and the meter.</summary>
+    public enum Listen
+    {
+        /// <summary>Nothing: the proxy returns the inner awaitable as is.</summary>
+        Nothing,
+
+        /// <summary>A tracer that records every span and a meter listener: each call takes the async core.</summary>
+        Everything,
+
+        /// <summary>A tracer whose sampler drops every span, and no meter listener: still the quiet path.</summary>
+        SamplerDropsEverything,
+
+        /// <summary>A meter listener and no tracer.</summary>
+        MetersOnly,
+    }
 
     private sealed class Listening : IDisposable
     {
-        private readonly ActivityListener _activities = new()
+        private readonly ActivityListener? _activities;
+        private readonly MetricCapture? _metrics;
+
+        private Listening(Listen mode)
         {
-            ShouldListenTo = s => string.Equals(s.Name, ThrowingService.SourceName, StringComparison.Ordinal),
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
-        };
+            if (mode is Listen.Everything or Listen.SamplerDropsEverything)
+            {
+                var sampled = mode == Listen.Everything ? ActivitySamplingResult.AllDataAndRecorded : ActivitySamplingResult.None;
+                _activities = new ActivityListener
+                {
+                    ShouldListenTo = s => string.Equals(s.Name, ThrowingService.SourceName, StringComparison.Ordinal),
+                    Sample = (ref ActivityCreationOptions<ActivityContext> _) => sampled,
+                };
+                ActivitySource.AddActivityListener(_activities);
+            }
 
-        private readonly MetricCapture _metrics = new(ThrowingService.SourceName);
+            if (mode is Listen.Everything or Listen.MetersOnly)
+                _metrics = new MetricCapture(ThrowingService.SourceName);
+        }
 
-        public Listening() => ActivitySource.AddActivityListener(_activities);
+        public static Listening? For(Listen mode) => mode == Listen.Nothing ? null : new Listening(mode);
 
         public void Dispose()
         {
-            _activities.Dispose();
-            _metrics.Dispose();
+            _activities?.Dispose();
+            _metrics?.Dispose();
         }
     }
 }

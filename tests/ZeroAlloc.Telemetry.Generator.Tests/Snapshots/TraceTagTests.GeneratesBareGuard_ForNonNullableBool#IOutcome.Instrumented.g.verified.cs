@@ -17,26 +17,70 @@ internal sealed class OutcomeInstrumented : IOutcome
 
     public global::System.Threading.Tasks.ValueTask<global::Outcome> RunAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_activitySource.HasListeners())
+        Activity? _activity = null;
+        if (OutcomeInstrumented._activitySource.HasListeners())
+        {
+            var _caller = Activity.Current;
+            try
+            {
+                _activity = OutcomeInstrumented._activitySource.StartActivity("outcome.run");
+            }
+            catch (Exception _ex)
+            {
+                try
+                {
+                    _activity?.Dispose();
+                }
+                catch (Exception _dispose)
+                {
+                    _ex = _dispose;
+                }
+
+                Activity.Current = _caller;
+                return _fault_RunAsync_0(_ex);
+            }
+        }
+
+        if (_activity is null)
         {
             try
             {
-                return _inner.RunAsync(ct);
+                return this._inner.RunAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_RunAsync_0(_ex);
             }
         }
-        return _core_RunAsync_0(ct);
-    }
 
-    private async global::System.Threading.Tasks.ValueTask<global::Outcome> _core_RunAsync_0(global::System.Threading.CancellationToken ct)
-    {
-        using var _activity = _activitySource.StartActivity("outcome.run");
+        global::System.Threading.Tasks.ValueTask<global::Outcome> _pending;
         try
         {
-            var _result = await _inner.RunAsync(ct).ConfigureAwait(false);
+            _pending = this._inner.RunAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_RunAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_RunAsync_0(_pending, _activity, ct);
+
+        if (_activity is not null)
+            Activity.Current = _activity.Parent;
+
+        return _core_RunAsync_0(_pending, _activity, ct);
+    }
+
+    private async global::System.Threading.Tasks.ValueTask<global::Outcome> _core_RunAsync_0(global::System.Threading.Tasks.ValueTask<global::Outcome> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        if (_activity is not null)
+            Activity.Current = _activity;
+
+        using var _span = _activity;
+        try
+        {
+            var _result = await _pending.ConfigureAwait(false);
             if (_result.Ok)
                 _activity?.SetTag("outcome.count", _result.Count);
             return _result;
@@ -51,6 +95,39 @@ internal sealed class OutcomeInstrumented : IOutcome
             _activity?.SetTag("error.type", _ex.GetType().FullName);
             _activity?.SetStatus(ActivityStatusCode.Error);
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.ValueTask<global::Outcome> _done_RunAsync_0(global::System.Threading.Tasks.ValueTask<global::Outcome> _pending, Activity? _activity, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            using var _span = _activity;
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                if (_result.Ok)
+                    _activity?.SetTag("outcome.count", _result.Count);
+                return new(_result);
+            }
+            catch (OperationCanceledException _oce) when (ct.IsCancellationRequested)
+            {
+                _activity?.SetTag("cancelled", true);
+                return _fault_RunAsync_0(_oce);
+            }
+            catch (Exception _ex)
+            {
+                _activity?.SetTag("error.type", _ex.GetType().FullName);
+                _activity?.SetStatus(ActivityStatusCode.Error);
+                return _fault_RunAsync_0(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            if (_activity is not null)
+                Activity.Current = _activity.Parent;
+
+            return _fault_RunAsync_0(_ex);
         }
     }
 

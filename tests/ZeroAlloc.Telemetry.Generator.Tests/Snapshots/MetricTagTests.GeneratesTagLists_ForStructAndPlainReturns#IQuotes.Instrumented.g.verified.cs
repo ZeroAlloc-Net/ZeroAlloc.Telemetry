@@ -19,38 +19,80 @@ internal sealed class QuotesInstrumented : IQuotes
 
     public global::System.Threading.Tasks.ValueTask<global::Quote> QuoteAsync(global::System.Threading.CancellationToken ct)
     {
-        if (!_quote_cost.Enabled)
+        if (!QuotesInstrumented._quote_cost.Enabled)
         {
             try
             {
-                return _inner.QuoteAsync(ct);
+                return this._inner.QuoteAsync(ct);
             }
             catch (Exception _ex)
             {
                 return _fault_QuoteAsync_0(_ex);
             }
         }
-        return _core_QuoteAsync_0(ct);
+
+        global::System.Threading.Tasks.ValueTask<global::Quote> _pending;
+        try
+        {
+            _pending = this._inner.QuoteAsync(ct);
+        }
+        catch (Exception _ex)
+        {
+            _pending = _fault_QuoteAsync_0(_ex);
+        }
+
+        if (_pending.IsCompletedSuccessfully)
+            return _done_QuoteAsync_0(_pending, ct);
+
+        return _core_QuoteAsync_0(_pending, ct);
     }
 
-    private async global::System.Threading.Tasks.ValueTask<global::Quote> _core_QuoteAsync_0(global::System.Threading.CancellationToken ct)
+    private async global::System.Threading.Tasks.ValueTask<global::Quote> _core_QuoteAsync_0(global::System.Threading.Tasks.ValueTask<global::Quote> _pending, global::System.Threading.CancellationToken ct)
     {
         try
         {
-            var _result = await _inner.QuoteAsync(ct).ConfigureAwait(false);
-            if (_quote_cost.Enabled && _result.Priced)
+            var _result = await _pending.ConfigureAwait(false);
+            if (QuotesInstrumented._quote_cost.Enabled && _result.Priced)
             {
                 var _metricTags0 = new TagList();
                 _metricTags0.Add("quote.region", _result.Region);
                 if (_result.Priced && _result.Currency is { } _metricTag0_1)
                     _metricTags0.Add("quote.currency", _metricTag0_1);
-                _quote_cost.Record((double)_result.Cost, in _metricTags0);
+                QuotesInstrumented._quote_cost.Record((double)_result.Cost, in _metricTags0);
             }
             return _result;
         }
         catch (Exception)
         {
             throw;
+        }
+    }
+
+    private global::System.Threading.Tasks.ValueTask<global::Quote> _done_QuoteAsync_0(global::System.Threading.Tasks.ValueTask<global::Quote> _pending, global::System.Threading.CancellationToken ct)
+    {
+        try
+        {
+            try
+            {
+                var _result = _pending.GetAwaiter().GetResult();
+                if (QuotesInstrumented._quote_cost.Enabled && _result.Priced)
+                {
+                    var _metricTags0 = new TagList();
+                    _metricTags0.Add("quote.region", _result.Region);
+                    if (_result.Priced && _result.Currency is { } _metricTag0_1)
+                        _metricTags0.Add("quote.currency", _metricTag0_1);
+                    QuotesInstrumented._quote_cost.Record((double)_result.Cost, in _metricTags0);
+                }
+                return new(_result);
+            }
+            catch (Exception _ex)
+            {
+                return _fault_QuoteAsync_0(_ex);
+            }
+        }
+        catch (Exception _ex)
+        {
+            return _fault_QuoteAsync_0(_ex);
         }
     }
 
@@ -63,16 +105,21 @@ internal sealed class QuotesInstrumented : IQuotes
 
     public string Status()
     {
+        if (!QuotesInstrumented._status_calls.Enabled)
+        {
+            return this._inner.Status();
+        }
+
         try
         {
-            var _result = _inner.Status();
+            var _result = this._inner.Status();
             var _tagged = _result;
-            if (_status_calls.Enabled)
+            if (QuotesInstrumented._status_calls.Enabled)
             {
                 var _metricTags0 = new TagList();
                 if (_tagged is { } _metricTag0_0)
                     _metricTags0.Add("status", _metricTag0_0);
-                _status_calls.Add(1, in _metricTags0);
+                QuotesInstrumented._status_calls.Add(1, in _metricTags0);
             }
             return _result;
         }

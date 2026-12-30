@@ -63,7 +63,7 @@ public class MemberShapeTests
         run.Warnings.Should().BeEmpty();
         var proxy = Proxy(run, "IOps");
         proxy.Should().Contain("public bool TryGet(string key, [global::System.Diagnostics.CodeAnalysis.NotNullWhenAttribute(true)] out string? value)");
-        proxy.Should().Contain("var _result = _inner.TryGet(key, out value);");
+        proxy.Should().Contain("var _result = this._inner.TryGet(key, out value);");
         proxy.Should().Contain("public int Scoped(scoped global::System.ReadOnlySpan<char> text, global::System.ReadOnlySpan<char> other)");
         proxy.Should().Contain("_activity?.SetTag(\"length\", other.Length);");
         proxy.Should().Contain("public int SumSpan(params global::System.ReadOnlySpan<int> values)");
@@ -107,11 +107,11 @@ public class MemberShapeTests
         run.Errors.Should().BeEmpty();
         run.Warnings.Should().BeEmpty();
         var proxy = Proxy(run, "IOps");
-        proxy.Should().Contain("_pending = _inner.WriteAsync(name, data, ref seed);");
+        proxy.Should().Contain("_pending = this._inner.WriteAsync(name, data, ref seed);");
         proxy.Should().Contain("return _core_WriteAsync_0(_pending, _activity, _sw, name, seed);");
         proxy.Should().Contain("var _result = await _pending.ConfigureAwait(false);");
         proxy.Should().Contain("_activity?.Dispose();");
-        proxy.Should().Contain("return _inner.StepAsync(in id);");
+        proxy.Should().Contain("return this._inner.StepAsync(in id);");
     }
 
     [Fact]
@@ -145,14 +145,14 @@ public class MemberShapeTests
         run.Errors.Should().BeEmpty();
         run.Warnings.Should().BeEmpty();
         var proxy = Proxy(run, "IOps");
-        proxy.Should().Contain("get => _inner.Count;");
-        proxy.Should().Contain("set => _inner.Count = value;");
+        proxy.Should().Contain("get => this._inner.Count;");
+        proxy.Should().Contain("set => this._inner.Count = value;");
         proxy.Should().Contain("public ref int Slot");
-        proxy.Should().Contain("get => ref _inner.Slot;");
+        proxy.Should().Contain("get => ref this._inner.Slot;");
         proxy.Should().Contain("public string this[int index]");
-        proxy.Should().Contain("get => _inner[in id, key];");
-        proxy.Should().Contain("add => _inner.Changed += value;");
-        proxy.Should().Contain("=> ref _inner.Pick(index);");
+        proxy.Should().Contain("get => this._inner[in id, key];");
+        proxy.Should().Contain("add => this._inner.Changed += value;");
+        proxy.Should().Contain("=> ref this._inner.Pick(index);");
         proxy.Should().Contain("init => throw new NotSupportedException(");
     }
 
@@ -183,7 +183,7 @@ public class MemberShapeTests
         proxy.Should().Contain("public string Get()");
         proxy.Should().Contain("_activitySource.StartActivity(\"read\")");
         CountOccurrences(proxy, "public int Read()").Should().Be(1);
-        proxy.Should().Contain("((global::App.IReader)_inner).Read()");
+        proxy.Should().Contain("((global::App.IReader)this._inner).Read()");
         proxy.Should().NotContain("Shared");
     }
 
