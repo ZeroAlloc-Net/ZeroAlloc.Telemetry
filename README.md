@@ -92,6 +92,7 @@ The naive wrapper always runs its `async` state machine, takes timestamps and ca
 
 - Documentation: [telemetry.zeroalloc.net](https://telemetry.zeroalloc.net)
 - [Getting started](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/blob/main/docs/getting-started.md), [what the generator emits](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/blob/main/docs/source-generator.md) and [AOT and trimming](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/blob/main/docs/aot.md)
+- [GenAI conventions](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/blob/main/docs/genai-conventions.md): agent, tool, model and retrieval spans following the [product-line telemetry conventions](https://github.com/MarcelRoozekrans/product-line/blob/main/docs/telemetry.md)
 - Related packages: [ZeroAlloc.Cache](https://github.com/ZeroAlloc-Net/ZeroAlloc.Cache) and [ZeroAlloc.Resilience](https://github.com/ZeroAlloc-Net/ZeroAlloc.Resilience), proxies generated the same way; [ZeroAlloc.Results](https://github.com/ZeroAlloc-Net/ZeroAlloc.Results) for `Result`-aware metrics
 - Contributing: issues and pull requests are welcome on [GitHub](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/issues)
 - License: [MIT](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/blob/main/LICENSE)

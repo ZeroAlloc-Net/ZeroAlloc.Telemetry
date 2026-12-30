@@ -23,6 +23,7 @@ Add `[Instrument]` to any interface and the generator emits a sealed proxy class
 | [Source Generator](source-generator.md) | What the generator emits — input/output examples |
 | [Testing](testing.md) | Assert spans and metrics with BCL listeners, no exporter needed |
 | [AOT & Trimming](aot.md) | Native AOT compatibility |
+| [GenAI Conventions](genai-conventions.md) | Agent, tool, model and retrieval spans and the model-call metrics |
 
 ---
 
