@@ -28,7 +28,7 @@ A streaming method, one that returns `IAsyncEnumerable<T>`, is not covered by th
 
 ## Agent run
 
-A failed run that returns instead of throwing is marked by `ErrorWhen`, and `ErrorType` supplies `error.type`. It is null on success, and a null value adds no tag. An exception sets `error.type` by itself.
+A failed run that returns instead of throwing is marked by `ErrorWhen`, and `ErrorType` supplies `error.type`. It is null on success, and a null value adds no tag. An exception sets `error.type` by itself, except when the [caller cancelled the call](attributes.md#a-cancelled-call-is-not-an-error).
 
 ```csharp
 public sealed record AgentInfo(string Name);
