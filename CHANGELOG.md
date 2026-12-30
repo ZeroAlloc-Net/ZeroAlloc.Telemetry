@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.2](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/compare/v2.0.1...v2.0.2) (2026-12-30)
+
+
+### Performance Improvements
+
+* return the inner awaitable when the sampler drops every span ([#299](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/issues/299)) ([a142224](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/commit/a142224f85487721273e5f11fd6a873e13c0ca92))
+
 ## [2.0.1](https://github.com/ZeroAlloc-Net/ZeroAlloc.Telemetry/compare/v2.0.0...v2.0.1) (2026-11-22)
 
 
